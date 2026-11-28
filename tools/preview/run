@@ -1,0 +1,11 @@
+#!/bin/sh
+# One command for the UI preview (#441): tools/preview/run <screen> [--data <SavedVariables>] [--out file.png] [--scale 2]
+# docs/preview.md has the options. Needs Python 3.10+ with lupa and Pillow, and Chrome or Edge.
+here=$(cd "$(dirname "$0")" && pwd)
+for py in python3 python; do
+	if "$py" -c 'import sys, lupa, PIL; sys.exit(0 if sys.version_info >= (3, 10) else 1)' >/dev/null 2>&1; then
+		exec "$py" "$here/preview.py" "$@"
+	fi
+done
+echo "preview: Python 3.10+ with lupa and Pillow is needed (pip install lupa pillow; python3 or python on PATH)" >&2
+exit 2
