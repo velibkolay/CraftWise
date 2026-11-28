@@ -14,9 +14,9 @@
   <img src="https://img.shields.io/badge/WoW%3A%20Forever-16001-2CC9BC" alt="Interface 16001">
 </p>
 
-<!-- TODO(Veli): screenshot of the profit window (Make page), saved as docs/img/profit.png, then:
-<p align="center"><img src="docs/img/profit.png" width="720" alt="CraftWise profit window"></p>
--->
+<p align="center">
+  <img src="docs/img/profit.png" width="720" alt="The CraftWise window on Make, Craft: the best craft right now and a list of leatherworking recipes with cost, sale price, return and profit per recipe.">
+</p>
 
 ## What it does
 
@@ -29,6 +29,10 @@
 - Has a website and a companion app that share your prices (see below).
 
 The full list is in [docs/features.md](docs/features.md). Type `/craftwise` in game to open the window.
+
+<p align="center">
+  <img src="docs/img/tooltip.png" width="480" alt="An item tooltip with the CraftWise section: AH and vendor sell price, the price per auction house, the current cheapest listing and where to buy and sell.">
+</p>
 
 ## Install
 
