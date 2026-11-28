@@ -86,12 +86,13 @@ local function Fixture(ctx)
 	local db = CraftWiseMarketDB
 	db.houses[HORDE] = db.houses[HORDE] or { realm = "Example", kind = "faction", faction = "Horde", label = "Horde AH", cut = { samples = 0 } }
 	db.scans[HORDE] = { { t = NOW - 2400, kind = "full", items = 900, source = "ui" } }
-	local function seed(itemID, typ, qty)
+	local function seed(itemID, typ, qty, goneRate, shortHistory)
 		local today = math.floor(NOW / DAY)
 		local days = {}
-		for d = 0, 6 do
+		for d = 0, (shortHistory and 0 or 6) do
 			local v = math.max(1, math.floor(typ * (1 + (((itemID + d * 7) % 9) - 4) / 40)))
-			days[today - d] = { lo = math.floor(v * 0.9), typ = v, hi = math.floor(v * 1.15), n = 3 }
+			days[today - d] = { lo = math.floor(v * 0.9), typ = v, hi = math.floor(v * 1.15), n = 3,
+				gone = goneRate and math.max(0, goneRate + ((itemID + d * 5) % 7) - 3) or nil }
 		end
 		db.items[itemID] = db.items[itemID] or {}
 		db.items[itemID][HORDE] = { raw = { { t = NOW - 2400, total = qty or 60, tiers = { typ, qty or 60 } } }, days = days,
@@ -108,7 +109,9 @@ local function Fixture(ctx)
 		for _, rg in ipairs(r.reagents) do
 			cost = cost + price(rg.itemID) * rg.quantity
 		end
-		seed(r.output.itemID, math.floor(cost * factors[(n - 1) % #factors + 1]) + 80, 6 + (n * 7) % 40)
+		-- units gone a day: a fixed rule per item; every fifth product has one day of history only (the page shows its dash)
+		local rate = 2 + (r.output.itemID * 7) % 23
+		seed(r.output.itemID, math.floor(cost * factors[(n - 1) % #factors + 1]) + 80, 6 + (n * 7) % 40, rate, n % 5 == 0)
 	end
 	ns.db.vendor = ns.db.vendor or {}
 	stub.Fire("PLAYER_LOGIN")
