@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/img/profit.png" width="720" alt="The CraftWise window on Make, Craft: the best craft right now and a list of leatherworking recipes with cost, sale price, return and profit per recipe.">
+  <img src="docs/img/profit.png" width="830" alt="The CraftWise window on Make, Craft: the best craft right now and a list of leatherworking recipes with cost, sale price, return and profit per recipe.">
 </p>
 
 ## What it does

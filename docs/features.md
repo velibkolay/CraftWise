@@ -14,7 +14,7 @@ The short version is in the [README](../README.md). This page lists what is in t
 
 - **Craft**: the profit of every recipe in a profession, known or not, with cost, sale price, return, profit per day and profit now. The best craft right now sits on top. Chips: unlearned, hide unpriced, vendor check, disenchant check.
 - **Learn**: recipes you don't know yet, where to get them, what they cost and how many crafts it takes to pay off.
-- **Level up**: which known recipes level the profession for the least money. The cost per skill-up is (reagents minus sale) divided by the skill-up chance. Orange is 100%, grey is 0%, yellow and green are measured from your own recorded crafts.
+- **Level up**: which known recipes level the profession for the least money. The cost per skill-up is (reagents minus sale) divided by the skill-up chance. Orange is 100%, grey is 0%, yellow and green come from your own recorded crafts, or a community formula marked ~ until you have enough.
 - **Basket**: the crafts you want to do and what to buy for them, from the AH and from vendors. With Auctionator it builds a shopping list.
 - **Crafted**: the craft log, per character, recipe and day (90 days, then folded). It also feeds the recipe tooltip.
 - **Train**: the class spells your trainer can teach, recorded from your own visits to it.
