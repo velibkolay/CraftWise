@@ -33,6 +33,17 @@ Options: `--width/--height` (main window size in UI units, clamped like a drag w
 is drawn), `--margin`, `--bg #rrggbb|transparent`, `--keep` (leaves `<out>_page/` with `index.html` and
 `scene.json`, which lists every drawn region with its absolute rectangle: handy to check a number).
 
+## Item icons
+
+Icons are resolved at render time and never committed: the item ID's icon file ID comes from the client's `Item`
+table on wago.tools (the build `tools/gen_thresholds.py` pins), the file ID's name from the community listfile
+(wowdev/wow-listfile, streamed once, only the asked-for rows kept) and the image from Blizzard's render CDN
+(`render.worldofwarcraft.com/us/icons/56/<name>.jpg`). Everything is cached in `tools/preview/.cache/` (ignored
+by git); the first render downloads, later ones do not. An icon that cannot be resolved stays the plain grey box.
+`--offline` uses the cache only; `--no-icons` never touches the network. Not Wowhead, not zamimg.
+
+`--whole-rows` grows the main window until its list ends on a whole row (for README renders; not a real size).
+
 ## Data
 
 Without `--data` the screens use `tools/preview/fixtures/sample.lua`: invented but plausible. It takes real
@@ -75,7 +86,7 @@ Say so in the PR when a difference matters for the change.
 - **Pixels.** One UI unit is one pixel (UI scale 1 on a 1920x1080 UIParent). The client snaps to physical
   pixels at the player's UI scale; one unit rules and borders can look thinner or thicker there.
 - **Blizzard art is not ours to ship, so it is a plain stand-in.** Item icons, atlases and any `Interface\...`
-  texture other than `WHITE8x8` are flat grey boxes; the coin icons in money text are plain gold, silver and
+  texture other than `WHITE8x8` are flat grey boxes unless the icon resolves (see Item icons); the coin icons in money text are plain gold, silver and
   copper dots; `GameTooltip` is a dark box with a grey border and the recorded lines (our `Style.ShowTip`
   tooltip is the addon's own and is drawn as is). Nothing pretends to be Blizzard's look.
 - **Nothing moves.** Tweens run on `OnUpdate`, which the stub does not tick, so animated things (the nokta's
