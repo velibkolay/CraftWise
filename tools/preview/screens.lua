@@ -12,10 +12,32 @@ local function open(ctx, page, setup)
 	assert(M.Open(page), "the main window did not open (no saved data loaded?)")
 	if ctx.opts.windowWidth or ctx.opts.windowHeight then
 		local m = M.Layout().metrics
-		M.SetSize(ctx.opts.windowWidth or m.width, ctx.opts.windowHeight or m.height, false)
+		M.SetSize(ctx.opts.windowWidth or m.width, ctx.opts.windowHeight or m.height, true)
 		M.ApplyLayout()
 	end
 	M.Refresh()
+	if ctx.opts.wholeRows then
+		-- grow the window until the list ends on a whole row (a README render, not a real size)
+		local list = M.ListOf(page)
+		local box = list and ctx.Layer.RectOf(list.box)
+		if box then
+			local used = 0
+			for _, fr in ipairs(list.box.frames) do
+				local e = fr.extent or fr.height or 0
+				if e <= 0 or used + e > box.h + 0.01 then
+					local m = M.Layout().metrics
+					local add = e > 0 and (e - (box.h - used)) or 0
+					if add > 0.5 then
+						M.SetSize(m.width, m.height + math.ceil(add), true)
+						M.ApplyLayout()
+						M.Refresh()
+					end
+					break
+				end
+				used = used + e
+			end
+		end
+	end
 	return M
 end
 Screens.open = open

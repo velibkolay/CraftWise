@@ -303,7 +303,10 @@ function Layer.Install(stub, opts)
 
 	-- Frames
 	-- Client API the stub leaves out and the frames ask for: an icon file ID (drawn as a stand-in square).
-	C_Item.GetItemIconByID = function(id) return 134400 + (tonumber(id) or 0) % 7 end
+	-- opts.iconIDs: item ID -> icon file ID from a verified table (the runner reads wago's Item table); an item
+	-- it does not know gets the question mark's file ID, which draws as the plain box.
+	local iconIDs = opts.iconIDs or {}
+	C_Item.GetItemIconByID = function(id) return iconIDs[id] or 134400 end
 	local origCreate = CreateFrame
 	function CreateFrame(frameType, name, parent, template, id)
 		local f = origCreate(frameType, name, parent, template)
@@ -666,7 +669,14 @@ function Layer.Install(stub, opts)
 		local qc = ({ [0] = { 0.62, 0.62, 0.62 }, { 1, 1, 1 }, { 0.12, 0.84, 0.18 }, { 0, 0.44, 0.87 }, { 0.64, 0.21, 0.93 } })[q] or { 1, 1, 1 }
 		self.lines = { { left = item and item.name or ("item " .. tostring(id)), color = { qc[1], qc[2], qc[3], 1 } } }
 		if item and item.sellPrice then
-			self.lines[#self.lines + 1] = { left = "Sell price: " .. item.sellPrice .. "c", color = { 1, 1, 1, 1 } }
+			local c = item.sellPrice
+			local g, sv, cp = math.floor(c / 10000), math.floor(c / 100) % 100, c % 100
+			local function coin(n, kind) return ("%d|TInterface\MoneyFrame\UI-%sIcon:0:0:2:0|t"):format(n, kind) end
+			local parts = {}
+			if g > 0 then parts[#parts + 1] = coin(g, "Gold") end
+			if sv > 0 or g > 0 and cp > 0 then parts[#parts + 1] = coin(sv, "Silver") end
+			if cp > 0 or #parts == 0 then parts[#parts + 1] = coin(cp, "Copper") end
+			self.lines[#self.lines + 1] = { left = "Sell Price: " .. table.concat(parts, " "), color = { 1, 1, 1, 1 } }
 		end
 	end
 	function tip.Show(self) self.shown = true end

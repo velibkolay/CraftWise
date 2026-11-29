@@ -114,6 +114,8 @@ local function Fixture(ctx)
 		seed(r.output.itemID, math.floor(cost * factors[(n - 1) % #factors + 1]) + 80, 6 + (n * 7) % 40, rate, n % 5 == 0)
 	end
 	ns.db.vendor = ns.db.vendor or {}
+	-- A character that has sold at the house has measured its cut: 5 %, the same as the confirmed faction cut.
+	db.houses[HORDE].cut = { samples = 14, rate = 0.05 }
 	stub.Fire("PLAYER_LOGIN")
 	stub.Fire("PLAYER_ENTERING_WORLD", true, false)
 
@@ -146,11 +148,33 @@ local function Fixture(ctx)
 	put(reagentIDs[4], 12); put(p[10], 1); put(reagentIDs[5], 5)
 	stub.items[2589] = { name = "Linen Cloth", sellPrice = 13 }
 	put(2589, 31, 1)
-	stub.items[1488] = { name = "Worn Scrap", sellPrice = 9, quality = 0 }
-	put(1488, 3, 0)
+	stub.items[2592] = { name = names["2592"], sellPrice = 40 }
+	put(2592, 14, 1)
 	stub.bags[0] = slots
+	-- A second bag holds the reagents of the known recipes (three crafts' worth), so the best craft is makeable.
+	local held, second = {}, {}
+	for n, id in ipairs(picked) do
+		if n <= 17 then
+			for _, rg in ipairs(ns.RecipeData[id].reagents) do
+				held[rg.itemID] = math.max(held[rg.itemID] or 0, rg.quantity * 3)
+			end
+		end
+	end
+	local heldIDs = {}
+	for id in pairs(held) do heldIDs[#heldIDs + 1] = id end
+	table.sort(heldIDs)
+	for _, id in ipairs(heldIDs) do
+		local left = held[id]
+		while left > 0 do
+			local n = math.min(left, 20)
+			second[#second + 1] = { itemID = id, stackCount = n, quality = 1 }
+			left = left - n
+		end
+	end
+	stub.bags[1] = second
+	for _, sl in ipairs(second) do stub.counts[sl.itemID] = (stub.counts[sl.itemID] or 0) + sl.stackCount end
 	for _, s in ipairs(slots) do stub.counts[s.itemID] = (stub.counts[s.itemID] or 0) + s.stackCount end
-	stub.ah[2589] = 55; stub.ah[1488] = 1
+	stub.ah[2589] = 55; stub.ah[2592] = 140
 	stub.Fire("BAG_UPDATE")
 	stub.Fire("PLAYER_ENTERING_WORLD", true, false)
 	if ns.Notify then ns.Notify("PRICES_CHANGED") end
