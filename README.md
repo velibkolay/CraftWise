@@ -31,7 +31,7 @@
 The full list is in [docs/features.md](docs/features.md). Type `/craftwise` in game to open the window.
 
 <p align="center">
-  <img src="docs/img/tooltip.png" width="510" alt="An item tooltip with the CraftWise section: AH and vendor sell price, the price per auction house, the current cheapest listing and where to buy and sell.">
+  <img src="docs/img/tooltip.png" width="550" alt="An item tooltip with the CraftWise section: AH and vendor sell price, the price per auction house, the current cheapest listing and where to buy and sell.">
 </p>
 
 ## Install
