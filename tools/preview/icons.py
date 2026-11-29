@@ -98,3 +98,28 @@ def icon_image(name, offline=False):
         return None
     path.write_bytes(data)
     return path
+
+
+def item_qualities(item_ids, offline=False):
+    """{item ID: quality 0-5} from the client's ItemSparse (OverallQualityID): tools/.cache, where the generators
+    (tools/gen_item_names.py) keep it, or downloaded there from wago.tools the same way."""
+    path = Path(__file__).resolve().parents[1] / ".cache" / f"ItemSparse-{BUILD}.csv"
+    if not path.exists():
+        if offline:
+            return {}
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with _get(f"https://wago.tools/db2/ItemSparse/csv?build={BUILD}", timeout=300) as r:
+            data = r.read()
+        if not data.strip() or data.lstrip().startswith(b"<"):
+            raise ValueError("wago.tools did not return ItemSparse")
+        path.write_bytes(data)
+    want = {int(i) for i in item_ids}
+    out = {}
+    for row in csv.DictReader(io.StringIO(path.read_text(encoding="utf-8"))):
+        try:
+            i = int(row["ID"])
+        except (KeyError, ValueError):
+            continue
+        if i in want:
+            out[i] = int(row["OverallQualityID"])
+    return out

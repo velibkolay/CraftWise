@@ -93,6 +93,11 @@ def run_lua(args):
             icon_ids = icons.item_icon_ids(names.keys(), offline=args.offline)
         except Exception as e:  # no network, a changed table: the boxes stay
             print(f"preview: item icons unavailable ({e}); drawing plain boxes", file=sys.stderr)
+    quality = {}
+    try:
+        quality = icons.item_qualities(names.keys(), offline=args.offline)
+    except Exception as e:
+        print(f"preview: item qualities unavailable ({e}); every item is common", file=sys.stderr)
     saved = [str(Path(p).resolve()).replace("\\", "/") for p in (args.data or [])]
     cfg = lua.table_from({
         "root": str(ROOT).replace("\\", "/"),
@@ -101,7 +106,7 @@ def run_lua(args):
         "saved": lua.table_from(saved),
         "screen": args.screen,
         "windowWidth": args.width, "windowHeight": args.height, "wholeRows": args.whole_rows,
-        "iconIDs": lua.table_from(icon_ids),
+        "iconIDs": lua.table_from(icon_ids), "itemQuality": lua.table_from(quality),
         "itemNames": lua.table_from(names),
         "useFixture": (not saved) or args.fixture,
         "fixture": str(PREVIEW / "fixtures" / "sample.lua").replace("\\", "/"),

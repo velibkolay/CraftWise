@@ -671,7 +671,7 @@ function Layer.Install(stub, opts)
 		if item and item.sellPrice then
 			local c = item.sellPrice
 			local g, sv, cp = math.floor(c / 10000), math.floor(c / 100) % 100, c % 100
-			local function coin(n, kind) return ("%d|TInterface\MoneyFrame\UI-%sIcon:0:0:2:0|t"):format(n, kind) end
+			local function coin(n, kind) return ("%d|TInterface\\MoneyFrame\\UI-%sIcon:0:0:2:0|t"):format(n, kind) end
 			local parts = {}
 			if g > 0 then parts[#parts + 1] = coin(g, "Gold") end
 			if sv > 0 or g > 0 and cp > 0 then parts[#parts + 1] = coin(sv, "Silver") end
@@ -1240,8 +1240,10 @@ function Layer.TooltipItems()
 	local boxW, boxH = w + 2 * padX, n * lh + 2 * padY
 	-- placed beside its owner (ANCHOR_RIGHT) or at the screen's lower right
 	local x, y = W - boxW - 40, H - boxH - 120
-	local owner = tip.owner and Rect(tip.owner)
-	if owner then
+	local owner = tip.owner and tip.owner ~= _G.UIParent and tip.anchor ~= "ANCHOR_NONE" and Rect(tip.owner)
+	if not owner then
+		x, y = 200, 200 -- no owner to hang on: well inside the screen, so a crop is even
+	else
 		local a = tip.anchor or "ANCHOR_RIGHT"
 		if a == "ANCHOR_LEFT" then x, y = owner.l - boxW, owner.t
 		elseif a == "ANCHOR_BOTTOM" or a == "ANCHOR_BOTTOMRIGHT" then x, y = owner.l, owner.t + owner.h

@@ -9,7 +9,8 @@ return function(cfg)
 	local ns, stub, Layer = Boot.Load({ root = cfg.root, width = cfg.width, height = cfg.height, measure = cfg.measure,
 		metrics = cfg.metrics, saved = saved, iconIDs = cfg.iconIDs })
 	local Screens = dofile(cfg.root .. "/tools/preview/screens.lua")
-	local ctx = { ns = ns, stub = stub, Layer = Layer, opts = cfg, fixture = {}, itemNames = cfg.itemNames }
+	local ctx = { ns = ns, stub = stub, Layer = Layer, opts = cfg, fixture = {}, itemNames = cfg.itemNames,
+		iconIDs = cfg.iconIDs, itemQuality = cfg.itemQuality }
 	if cfg.useFixture then
 		ctx.fixture = dofile(cfg.fixture)(ctx) or {}
 	end
