@@ -117,11 +117,9 @@ Screens.sale = {
 	help = "The sale alert toast",
 	run = function(ctx)
 		local ns = ctx.ns
-		local id = ctx.fixture.products and ctx.fixture.products[1]
-		assert(id, "no item for the alert (the fixture gives one)")
+		local rec = ctx.fixture.sold
+		assert(rec, "no sold auction for the alert (the fixture gives one)")
 		ns.db.settings.saleToast = true
-		local rec = { i = id, n = ns.Auctions.NameOf and ns.Auctions.NameOf({ i = id }), q = 1, unit = 61000, dep = 640, st = "sold",
-			soldT = ctx.fixture.now, h = "H" }
 		assert(ns.AuctionAlert.OnSale("sold", rec), "no alert was shown")
 		ctx.stub.now = ctx.stub.now + 1 -- past the fade-in, inside the time it stays
 		ns.LootToast.Render(GetTime())

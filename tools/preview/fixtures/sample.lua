@@ -157,6 +157,8 @@ local function Fixture(ctx)
 	add({ i = p[5], n = nm(p[5]), q = 1, unit = 0, dep = 320, st = "active", exp = NOW + 22 * 3600 })
 	add({ i = p[6], n = nm(p[6]), q = 1, unit = 0, dep = 320, st = "expired", expT = NOW - 600 })
 
+	out.sold = list[1] -- the first sold auction: the sale alert shows this one
+
 	-- The owned list the client gave when the character last looked at its auctions.
 	stub.owned = {}
 	for _, rec in ipairs(list) do
