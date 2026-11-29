@@ -20,7 +20,7 @@ local COLUMNS = {
 	MK.Column("name", L["Recipe"], 188, "LEFT", "Body", true),
 	-- The shell's rail column: profit per craft on the list's shared axis, zero at 18 %; the opened row's
 	-- bar in C.text, the others C.text2, losses in C.danger left of zero.
-	{ key = "rail", label = L["Profit per craft"], rail = function(r, ctx)
+	{ key = "rail", label = L["Per craft"], rail = function(r, ctx)
 		local d = r.view and r.view.rail
 		return { value = d and d.value, max = ctx.railMax, zeroAt = ZERO_AT }
 	end },

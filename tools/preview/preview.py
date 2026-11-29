@@ -40,6 +40,9 @@ except ImportError:
     die("Pillow is missing (pip install pillow)")
 
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import icons  # noqa: E402  (tools/preview/icons.py)
+
 # ---------------------------------------------------------------------------------------------------
 # Text measuring with the bundled fonts (the client measures its own way; docs/preview.md says where)
 # ---------------------------------------------------------------------------------------------------
@@ -84,6 +87,17 @@ def run_lua(args):
     nf = ROOT / "web" / "public" / "data" / "itemnames.json"
     if nf.exists():
         names = json.loads(nf.read_text(encoding="utf-8")).get("names", {})
+    icon_ids = {}
+    if not args.no_icons:
+        try:
+            icon_ids = icons.item_icon_ids(names.keys(), offline=args.offline)
+        except Exception as e:  # no network, a changed table: the boxes stay
+            print(f"preview: item icons unavailable ({e}); drawing plain boxes", file=sys.stderr)
+    quality = {}
+    try:
+        quality = icons.item_qualities(names.keys(), offline=args.offline)
+    except Exception as e:
+        print(f"preview: item qualities unavailable ({e}); every item is common", file=sys.stderr)
     saved = [str(Path(p).resolve()).replace("\\", "/") for p in (args.data or [])]
     cfg = lua.table_from({
         "root": str(ROOT).replace("\\", "/"),
@@ -91,7 +105,8 @@ def run_lua(args):
         "measure": measure, "metrics": metrics,
         "saved": lua.table_from(saved),
         "screen": args.screen,
-        "windowWidth": args.width, "windowHeight": args.height,
+        "windowWidth": args.width, "windowHeight": args.height, "wholeRows": args.whole_rows,
+        "iconIDs": lua.table_from(icon_ids), "itemQuality": lua.table_from(quality),
         "itemNames": lua.table_from(names),
         "useFixture": (not saved) or args.fixture,
         "fixture": str(PREVIEW / "fixtures" / "sample.lua").replace("\\", "/"),
@@ -127,8 +142,26 @@ def css_hex(c):
 
 
 class Page:
-    def __init__(self, scene, outdir: Path):
+    def __init__(self, scene, outdir: Path, offline=False, no_icons=False):
         self.scene = scene
+        self.icon_src = {}  # file ID -> cached JPG
+        if not no_icons:
+            fids = set()
+            for it in scene["items"]:
+                f = it.get("file")
+                if f and str(f).isdigit() and int(f) != 134400:
+                    fids.add(int(f))
+                for ln in it.get("lines", []):
+                    for sg in ln["segs"]:
+                        if str(sg.get("tex", "")).isdigit() and int(sg["tex"]) != 134400:
+                            fids.add(int(sg["tex"]))
+            try:
+                for fid, name in icons.icon_names(fids, offline=offline).items():
+                    path = icons.icon_image(name, offline=offline)
+                    if path:
+                        self.icon_src[fid] = path
+            except Exception as e:
+                print(f"preview: icons not resolved ({e}); drawing plain boxes", file=sys.stderr)
         self.out = outdir
         self.assets = outdir / "assets"
         self.assets.mkdir(parents=True, exist_ok=True)
@@ -152,6 +185,9 @@ class Page:
                     src = cand
         if src is None:
             return None
+        return self.image_png(src, name, tint, texcoord, desat)
+
+    def image_png(self, src, name, tint=None, texcoord=None, desat=False):
         key = (name, tuple(tint or ()), tuple(texcoord or ()), bool(desat))
         if key in self.images:
             return self.images[key]
@@ -212,6 +248,10 @@ class Page:
             tint = it.get("tint")
             if f == WHITE or f.endswith("\\white8x8"):
                 self.parts.append(f'<div class="r" style="{base}{clip}background:{css_rgba(tint or [1, 1, 1, 1])}"></div>')
+                return
+            if f.isdigit() and int(f) in self.icon_src:
+                png = self.image_png(self.icon_src[int(f)], "icon" + f, tint, it.get("texCoord"), it.get("desaturated"))
+                self.parts.append(f'<div class="r" style="{base}{clip}background:url({png}) 0 0/100% 100% no-repeat"></div>')
                 return
             if f.startswith(OWN):
                 png = self.own_png(f, tint, it.get("texCoord"), it.get("desaturated"))
@@ -381,6 +421,10 @@ def main():
     ap.add_argument("--full", action="store_true", help="the whole canvas, not cropped to what is drawn")
     ap.add_argument("--margin", type=int, default=24, help="pixels around the drawn frames when cropping")
     ap.add_argument("--bg", default="#303338", help="backdrop colour (CSS), or 'transparent'")
+    ap.add_argument("--whole-rows", action="store_true",
+                    help="grow the main window until its list ends on a whole row (for README renders)")
+    ap.add_argument("--no-icons", action="store_true", help="plain boxes for item icons; never touches the network")
+    ap.add_argument("--offline", action="store_true", help="item icons only from tools/preview/.cache, no downloads")
     ap.add_argument("--keep", action="store_true", help="keep the page and the scene beside the PNG")
     args = ap.parse_args()
     m = re.fullmatch(r"(\d+)x(\d+)", args.canvas)
@@ -395,7 +439,7 @@ def main():
     else:
         work = Path(tempfile.mkdtemp(prefix="craftwise-page-"))
     work.mkdir(parents=True, exist_ok=True)
-    page = Page(scene, work)
+    page = Page(scene, work, args.offline or args.no_icons, args.no_icons)
     w, h = page.build(not args.full, args.margin, args.bg)
     if args.keep:
         (work / "scene.json").write_text(json.dumps(scene, indent=1), encoding="utf-8")

@@ -9,3 +9,4 @@ CraftWise_FishingRef/
 
 # UI preview output (tools/preview, #441)
 tools/preview/out/
+tools/preview/.cache/
