@@ -402,6 +402,31 @@ it("Learn rows: white names, skill orange above yours, where to get it, to learn
 	assert(f.foot.left.text:find("Sources: bundled data", 1, true))
 end)
 
+-- #451: opening a page quoted the same items thousands of times and asked TSM for each, every time. One refresh
+-- keeps its quotes, and TSM is asked once per item and source per session. Counts, not timings.
+it("Learn refresh: each item is quoted once and TSM is asked once per item and source (#451)", function()
+	local ns, _, M = Load({ unlearned = true })
+	local tsmCalls = 0
+	TSM_API = { ToItemString = function(i) return i end,
+		GetCustomPriceValue = function() tsmCalls = tsmCalls + 1; return nil end } -- no value: all 3 sources tried
+	local quotes = 0
+	local market = ns.Market.Quote
+	ns.Market.Quote = function(...) quotes = quotes + 1; return market(...) end
+	Make.Open(ns, "learn", PROF, false)
+	local distinct = 8 -- 2 reagents + 6 outputs
+	assert(quotes > 0 and quotes <= distinct, "Market.Quote calls in one render: " .. quotes)
+	assert(tsmCalls <= 3 * distinct, "TSM calls: " .. tsmCalls)
+	local afterOpen = tsmCalls
+	quotes = 0
+	M.Refresh()
+	assert(quotes <= distinct, "Market.Quote calls in the next render: " .. quotes)
+	eq(tsmCalls, afterOpen, "TSM is not asked again for the same items")
+	quotes = 0
+	ns.AuctionQuote(BELT); ns.AuctionQuote(BELT)
+	eq(quotes, 2, "outside a render nothing is kept (tooltips, alerts)")
+	TSM_API = nil
+end)
+
 it("Learn hero: the recipe you can learn now that pays off in the fewest crafts; Fits my skill hides the rest", function()
 	local ns, _, M = Load()
 	Make.Open(ns, "learn", PROF)

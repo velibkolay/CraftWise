@@ -106,3 +106,34 @@ it("tooltip shows the TSM lines only with TSM data", function()
 	assert(table.concat(tip.lines, "\n"):find("TSM region", 1, true))
 	Done()
 end)
+
+-- #451: the pages ask for thousands of items on every refresh; TSM data only changes on /reload, so each
+-- (item, source) is asked once per session. A count, not a timing: it fails when the calls per refresh grow again.
+it("repeated refreshes ask TSM once per item and source", function()
+	local ns = LoadAddon()
+	InstallTSM({ ["i:1"] = { DBRecent = 300 }, ["i:2"] = { DBMinBuyout = 100 } }) -- 1: first source hits; 2: all three tried; 3: none
+	for _ = 1, 50 do -- 50 refreshes of a page that shows items 1, 2 and 3
+		for id = 1, 3 do ns.AuctionQuote(id) end
+	end
+	eq(#calls, 1 + 3 + 3, "GetCustomPriceValue calls after 50 refreshes")
+	eq(ns.AuctionQuote(1).copper, 300); eq(ns.AuctionQuote(2).copper, 100); eq(ns.AuctionQuote(3), nil)
+	eq(#calls, 7, "cached results, hits and misses")
+	InstallTSM({ ["i:1"] = { DBRecent = 400 } }) -- a different TSM_API (a reload) starts fresh
+	eq(ns.AuctionQuote(1).copper, 400)
+	Done()
+end)
+
+it("the TSM switch clears the cache; a quote kept in a render follows the basis and the now mode", function()
+	local ns = LoadAddon()
+	InstallTSM({ ["i:1"] = { DBRecent = 300 } })
+	ns.AuctionQuote(1); local n = #calls
+	ns.TSM.ClearCache(); ns.AuctionQuote(1)
+	eq(#calls, n * 2, "asked again after the cache was cleared")
+	ns.BeginRender()
+	local a = ns.AuctionQuote(1)
+	eq(ns.AuctionQuote(1), a, "same table within a render")
+	eq(ns.NowPrices(ns.AuctionQuote, 1), nil, "now mode is its own key: no TSM in now mode")
+	ns.EndRender()
+	assert(ns.AuctionQuote(1) ~= a, "a fresh quote outside a render")
+	Done()
+end)

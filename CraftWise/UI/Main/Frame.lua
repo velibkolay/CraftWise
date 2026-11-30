@@ -1031,7 +1031,7 @@ end
 -- What the window shows now, for the specs: { section, page, state, layout }.
 M.shown = {}
 
-function M.Refresh()
+local function RefreshNow()
 	if not (f and f:IsShown() and ns.db) then
 		return
 	end
@@ -1074,6 +1074,16 @@ function M.Refresh()
 	end
 	if M.WakeSkeletons then
 		M.WakeSkeletons()
+	end
+end
+
+-- Prices asked while the page draws are kept for this one refresh (ns.BeginRender, #451).
+function M.Refresh()
+	ns.BeginRender()
+	local ok, err = pcall(RefreshNow)
+	ns.EndRender()
+	if not ok then
+		error(err, 0)
 	end
 end
 

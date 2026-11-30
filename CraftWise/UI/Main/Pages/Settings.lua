@@ -375,6 +375,7 @@ local function Groups()
 			get = function() return S().useTSM ~= false end,
 			set = function(v)
 				S().useTSM = v and true or false
+				ns.TSM.ClearCache()
 				Changed("PRICES_CHANGED")
 			end },
 	}
