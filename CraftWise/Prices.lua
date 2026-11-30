@@ -59,21 +59,35 @@ function TSM.Enabled()
 	return TSM.Loaded() and not (ns.db and ns.db.settings and ns.db.settings.useTSM == false)
 end
 
+-- TSM's data only changes on /reload (#451), so each (item, source, scale) is asked once per session; the pages
+-- ask for thousands of items on every refresh and every TSM call parses a custom price string. Misses are kept
+-- too (false). A different TSM_API table starts a fresh cache.
+local valueCache, cacheApi = {}, nil
+
 -- One TSM source for an item as a number, or nil.
 function TSM.Value(itemID, source, scale)
 	if not (itemID and TSM.Enabled()) then
 		return nil
 	end
 	local api = rawget(_G, "TSM_API")
+	if api ~= cacheApi then
+		valueCache, cacheApi = {}, api
+	end
+	local key = itemID .. ":" .. source .. ":" .. (scale or 1)
+	local cached = valueCache[key]
+	if cached ~= nil then
+		return cached or nil
+	end
+	local result = false
 	local ok, itemString = pcall(api.ToItemString, "i:" .. itemID)
-	if not (ok and type(itemString) == "string") then
-		return nil
+	if ok and type(itemString) == "string" then
+		local okValue, value = pcall(api.GetCustomPriceValue, scale and (source .. " * " .. scale) or source, itemString)
+		if okValue and type(value) == "number" and value > 0 then
+			result = scale and value / scale or value
+		end
 	end
-	local okValue, value = pcall(api.GetCustomPriceValue, scale and (source .. " * " .. scale) or source, itemString)
-	if okValue and type(value) == "number" and value > 0 then
-		return scale and value / scale or value
-	end
-	return nil
+	valueCache[key] = result
+	return result or nil
 end
 
 -- The first TSM price in TSM.FALLBACK order: copper, source name; nil when none.
