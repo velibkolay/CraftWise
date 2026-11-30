@@ -184,6 +184,44 @@ it("round: a re-post alerts again while the competitor stays ahead", function()
 	ah.restore()
 end)
 
+it("round (#449): I undercut myself with a post the records lack: no alert", function()
+	local ns, stub, ah = Load()
+	Post(stub, RACK, 5, 2046) -- recorded: only the old 20s 46c listing
+	ns.Auctions.Watch.SetEnabled(true)
+	RackRows(stub, { { 1998, 32, own = true, numOwn = 32 }, { 2046, 5, own = true, numOwn = 5 } })
+	Round(stub, ah, function(id) stub.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", id) end)
+	eq(#ah.shown, 0, "the cheaper row is mine"); eq(#ah.chat, 0)
+	eq(ns.Auctions.Watch.Undercut(RACK), nil)
+	ah.restore()
+end)
+
+it("round (#449): my new low price ties another seller: alert, and yours is the new price", function()
+	local ns, stub, ah = Load()
+	Post(stub, RACK, 5, 2046)
+	ns.Auctions.Watch.SetEnabled(true)
+	RackRows(stub, { { 1998, 32, own = true, numOwn = 32 }, { 1998, 34 }, { 2046, 5, own = true, numOwn = 5 } })
+	local function answer(id) stub.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", id) end
+	Round(stub, ah, answer)
+	eq(#ah.shown, 1); eq(ah.shown[1].detail, "19s 98c, yours 19s 98c")
+	eq(ns.Auctions.Watch.Undercut(RACK).mine, 1998)
+	assert(ah.chat[#ah.chat]:find("yours 19s 98c", 1, true), tostring(ah.chat[#ah.chat]))
+	ah.restore()
+end)
+
+it("round (#449): an item row of mine without numOwnerItems is never a competitor, and lowers my price", function()
+	local ns, stub, ah = Load()
+	Post(stub, SWORD, 1, 9500, true) -- recorded at 9500
+	ns.Auctions.Watch.SetEnabled(true)
+	stub.itemSearch[SWORD] = { rows = {
+		{ itemKey = { itemID = SWORD }, auctionID = 1, quantity = 1, buyoutAmount = 9000, containsOwnerItem = true },
+		{ itemKey = { itemID = SWORD }, auctionID = 2, quantity = 1, buyoutAmount = 9200 } } }
+	local function answer(id) stub.Fire("ITEM_SEARCH_RESULTS_UPDATED", { itemID = id }) end
+	Round(stub, ah, answer)
+	eq(#ah.shown, 0, "my row is the cheapest, the stranger's 9200 is dearer than my real 9000")
+	eq(ns.Auctions.Watch.Undercut(SWORD), nil)
+	ah.restore()
+end)
+
 ------------------------------------------------------------------------------------------ pauses
 
 it("pause: no round while a purchase is out or a post is going, nor in the seconds after the Buy panel was used", function()
