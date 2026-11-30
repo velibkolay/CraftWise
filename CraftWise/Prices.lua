@@ -64,6 +64,11 @@ end
 -- too (false). A different TSM_API table starts a fresh cache.
 local valueCache, cacheApi = {}, nil
 
+-- Settings calls this when the TSM switch changes (#451).
+function TSM.ClearCache()
+	valueCache, cacheApi = {}, nil
+end
+
 -- One TSM source for an item as a number, or nil.
 function TSM.Value(itemID, source, scale)
 	if not (itemID and TSM.Enabled()) then
@@ -155,7 +160,42 @@ end
 -- label, age (days), thin, thinWhy }.
 local nowMode = false
 
+-- One page refresh asks for the same item many times (#451: Learn quotes ~1450 items 11000 times). Between
+-- ns.BeginRender() and ns.EndRender() the answer is kept per item, basis, "now" mode and profit house; outside a
+-- render (tooltips, alerts) nothing is kept. Nested renders count; the memo is dropped when the outer one ends.
+local renderDepth, renderMemo = 0, nil
+
+function ns.BeginRender()
+	renderDepth = renderDepth + 1
+	if renderDepth == 1 then
+		renderMemo = {}
+	end
+end
+
+function ns.EndRender()
+	renderDepth = math.max(0, renderDepth - 1)
+	if renderDepth == 0 then
+		renderMemo = nil
+	end
+end
+
+local QuoteNow
+
 function ns.AuctionQuote(itemID)
+	if not renderMemo then
+		return QuoteNow(itemID)
+	end
+	local basis = ns.PriceSettings()
+	local key = table.concat({ itemID, nowMode and "now" or basis, tostring((ns.ProfitHouse())) }, "|")
+	local hit = renderMemo[key]
+	if hit == nil then
+		hit = QuoteNow(itemID) or false
+		renderMemo[key] = hit
+	end
+	return hit or nil
+end
+
+function QuoteNow(itemID)
 	local basis = ns.PriceSettings()
 	if nowMode then
 		basis = "current"
