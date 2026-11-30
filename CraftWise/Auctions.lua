@@ -1423,6 +1423,19 @@ function W.Competitor(rows, mine)
 	return best
 end
 
+-- My price for the comparison: the lowest of what the records say and the rows the search marks as mine (#449). A row
+-- with containsOwnerItem is mine at least in part, so its price is a price I have listed, also when the records lack
+-- the post (another addon, a post not yet recorded). Commodity rows with numOwn = 0 hold none of mine.
+function W.MyPrice(rows, recorded)
+	local mine = recorded
+	for _, r in ipairs(rows or {}) do
+		if r.own and r.numOwn ~= 0 and r.unit and r.unit > 0 and (not mine or r.unit < mine) then
+			mine = r.unit
+		end
+	end
+	return mine
+end
+
 -- Once per new undercut. prev = what was kept for the item ({ price, mine, postedT }) or nil; competitor = the price
 -- W.Competitor found or nil. Returns the state to keep and whether to alert: a first undercut, a cheaper one than the
 -- alerted, or the same one after a re-post (my price or the time of my newest post changed). No competitor: nothing is
@@ -1518,18 +1531,20 @@ function W.OnAnswer(itemID, isCommodity)
 	if not info then
 		return
 	end
-	local competitor = W.Competitor(W.Read(itemID, isCommodity), info.mine)
-	local state, alert = W.Judge(run.state[itemID], competitor, info.mine, info.postedT)
+	local rows = W.Read(itemID, isCommodity)
+	local mine = W.MyPrice(rows, info.mine)
+	local competitor = W.Competitor(rows, mine)
+	local state, alert = W.Judge(run.state[itemID], competitor, mine, info.postedT)
 	if not competitor then
 		Card().CardDrop(itemID) -- the undercut is gone: re-posted, cancelled or sold out (#432)
 	elseif not alert then
-		Card().CardUpdate(itemID, competitor)
+		Card().CardUpdate(itemID, competitor, mine)
 	end
 	run.state[itemID] = state
 	local before = run.undercut[itemID]
-	run.undercut[itemID] = competitor and { price = competitor, mine = info.mine } or nil
+	run.undercut[itemID] = competitor and { price = competitor, mine = mine } or nil
 	if alert and ns.AuctionAlert and ns.AuctionAlert.OnUndercut then
-		ns.AuctionAlert.OnUndercut({ itemID = itemID, price = competitor, mine = info.mine })
+		ns.AuctionAlert.OnUndercut({ itemID = itemID, price = competitor, mine = mine })
 	end
 	if alert or (before ~= nil) ~= (competitor ~= nil) then
 		WatchChanged()

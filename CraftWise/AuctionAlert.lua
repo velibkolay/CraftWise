@@ -166,12 +166,13 @@ function Alert.CardPut(info)
 end
 
 -- The competitor's price moved but the undercut stands: the card says so, with no new alert. False when there is no card.
-function Alert.CardUpdate(itemID, price)
+function Alert.CardUpdate(itemID, price, mine)
 	local c = CardOf(itemID)
 	if not c then
 		return false
 	end
 	c.price = price
+	c.mine = mine or c.mine -- my own lowest price can change when a row of mine shows up (#449)
 	c.theirs, c.yours = Alert.PlainPair(price, c.mine)
 	Alert.CardsDraw()
 	return true
