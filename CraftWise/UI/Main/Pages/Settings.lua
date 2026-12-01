@@ -645,6 +645,18 @@ local function Groups()
 				Changed("BAGS_CHANGED")
 			end,
 			format = function(v) return tostring(v) end },
+		{ key = "margin", kind = "stepper", label = L["Disenchant margin"],
+			sub = L["Sell › Disenchant: the max buy price is the average value after the AH cut less this."],
+			get = function() return ns.Disenchant.Margin() end,
+			down = function()
+				S().disenchantMargin = Set.StepCopper(ns.Disenchant.Margin(), -1, ns.Disenchant.MARGIN_STEPS)
+				Changed()
+			end,
+			up = function()
+				S().disenchantMargin = Set.StepCopper(ns.Disenchant.Margin(), 1, ns.Disenchant.MARGIN_STEPS)
+				Changed()
+			end,
+			format = function(v) return v > 0 and ns.FormatCoins(v) or "0" end },
 	} }
 
 	groups[#groups + 1] = { key = "farm", label = L["Farm tracker"], rows = {

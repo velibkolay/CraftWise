@@ -21,6 +21,7 @@ everywhere). First time: `pip install lupa pillow`. You also need Chrome or Edge
 | `bags` | Sell › Bags |
 | `auctions` | Sell › Auctions (sold, listed, returning) |
 | `settings` | Settings (the gear) |
+| `disenchant`, `disenchant-weapons` | Sell › Disenchant, armour and weapons (invented prices and samples) |
 | `tooltip` | an item tooltip with the CraftWise section (`ns.AddTooltipLines`) |
 | `make-tooltip` | Make › Craft with the mouse over the first recipe (the addon's recipe tooltip) |
 | `sale` | the sale alert toast (`ns.AuctionAlert.OnSale`) |

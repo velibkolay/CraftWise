@@ -126,4 +126,50 @@ Screens.sale = {
 	end,
 }
 
+-- Sell > Disenchant (#453): the band table. The materials' prices and the samples are invented here (a preview
+-- of the layout, not data): prices through the stub's Auctionator, a few pooled records, salvager records in
+-- two bands (enough in one, too few in the other) and a missing price in one.
+local function disenchant(ctx, kind, layout)
+	do
+		local ns, stub = ctx.ns, ctx.stub
+		local G = ns.DisenchantGuide
+		local names = ctx.itemNames or {}
+		local price, n = { 10940, 10938, 10939, 10998, 11083, 11082, 11134, 11137, 11135, 11174, 11176, 11175, 16202, 16204, 16203 }, 0
+		for _, id in ipairs(price) do
+			n = n + 1
+			stub.items[id] = stub.items[id] or { name = names[tostring(id)] or ("Material " .. id) }
+			stub.ah[id], stub.ahAge[id] = 2500 + n * 900, 0
+		end
+		for _, row in ipairs(G.uncommon) do
+			for _, id in ipairs({ row[3], row[4], row[5] }) do
+				stub.items[id] = stub.items[id] or { name = names[tostring(id)] or ("Material " .. id) }
+				stub.ah[id] = stub.ah[id] or (9000 + id % 7 * 4000)
+				stub.ahAge[id] = 0
+			end
+		end
+		stub.ah[G.uncommon[9][4]] = nil -- band 51-55: an essence without a price
+		local prefix = ns.Disenchant.Prefix()
+		local function key(id, level, class, mode) return ("%s%d:2:%d:%d:%s"):format(prefix, id, level, class, mode or "normal") end
+		local function mat(total, hits, min, max) return { total = total, hits = hits, min = min, max = max } end
+		DisenchantryDB = { disenchantSamples = {
+			[key(7001, 24, 4)] = { count = 64, materials = { [10940] = mat(250, 48, 4, 6), [10998] = mat(14, 10, 1, 2) } },
+			[key(7002, 27, 4)] = { count = 6, materials = { [11083] = mat(9, 5, 1, 2), [11082] = mat(1, 1, 1, 1) } },
+			[key(7003, 33, 4, "salvager")] = { count = 31, materials = { [11083] = mat(110, 22, 2, 8), [11134] = mat(16, 8, 1, 3) } },
+			[key(7004, 18, 4, "salvager")] = { count = 4, materials = { [10940] = mat(14, 3, 3, 5) } },
+		} }
+		open(ctx, "disenchant", function(M)
+			ns.db.settings.disenchantKind = kind
+			if layout then
+				M.SetLayout(layout)
+			end
+		end)
+	end
+end
+
+Screens.disenchant = { help = "Sell > Disenchant: value per item-level band (invented prices and samples)",
+	run = function(ctx) disenchant(ctx, "armour") end }
+Screens["disenchant-weapons"] = { help = "Sell > Disenchant, weapons", run = function(ctx) disenchant(ctx, "weapon") end }
+Screens["disenchant-docked"] = { help = "Sell > Disenchant in the docked layout (dockLeft)",
+	run = function(ctx) disenchant(ctx, "armour", "dockLeft") end }
+
 return Screens

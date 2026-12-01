@@ -354,3 +354,159 @@ function D.RowValue(r)
 	end
 	return r
 end
+
+----------------------------------------------------------------------------------------------------
+-- Bands (#453): what an uncommon item of an item-level band is worth, for the Disenchant page
+----------------------------------------------------------------------------------------------------
+-- A band is one row of the guide's uncommon table (an item-level range), per class (armour 4, weapon 2).
+-- The normal value comes from pooled samples of the band when there are any, else the guide. The Salvager
+-- value comes from measured salvager samples of the band ONLY: no model of the buff's bonus exists that is
+-- verified (#453), so with too few samples there is no value, just the count. Prices are net: after the
+-- profit house's AH cut, like everywhere else.
+
+D.ENCHANTING = 333 -- the Enchanting skill line (Recipes.lua icons)
+-- The skill a disenchant needs per band: ItemDisenchantLoot.SkillRequired is 0 in every one of its 54 rows for
+-- build 1.60.1.70938 (wago.tools/db2/ItemDisenchantLoot, read 2026-12-01). The spell itself is Enchanting's.
+D.SKILL_REQUIRED = 0
+D.VOLATILE_SPREAD = 3 -- best outcome at least this many times the worst: marked volatile (a display threshold)
+D.DEFAULT_MARGIN = 2000 -- copper: 20 silver
+D.MARGIN_STEPS = { 0, 500, 1000, 2000, 3000, 5000, 10000, 20000, 50000 }
+
+function D.Margin()
+	local n = ns.db and tonumber(ns.db.settings.disenchantMargin)
+	return n and math.max(0, math.floor(n)) or D.DEFAULT_MARGIN
+end
+
+-- The bands of a class ("armour" | "weapon"): { { lo, hi, classID } } in the guide's order.
+function D.Bands(guide, kind)
+	local out = {}
+	for _, row in ipairs(guide and guide.uncommon or {}) do
+		out[#out + 1] = { lo = row[1], hi = row[2], classID = kind == "weapon" and 2 or 4 }
+	end
+	return out
+end
+
+local function Plural(n)
+	return n == 1 and "disenchant" or "disenchants"
+end
+
+-- The materials of a band: { source, n, mats, few, label } or nil. mode "normal": pooled samples, else the
+-- guide. mode "salvager": pooled salvager samples only (nil without any).
+function D.BandSource(band, env, mode)
+	local item = { itemID = 0, quality = 2, level = band.lo, classID = band.classID }
+	local p = env.samples and D.Pooled(env.samples, env.prefix, mode, item, band.lo, band.hi)
+	local min = env.minSamples or D.DEFAULT_MIN_SAMPLES
+	if p then
+		return { source = "pooled", n = p.n, mats = p.mats, few = p.n < min,
+			label = ("pooled, %d %s of uncommon items, item level %d-%d"):format(p.n, Plural(p.n), band.lo, band.hi) }
+	end
+	if mode == "normal" then
+		local g = D.Guide(env.guide, item)
+		if g then
+			return { source = "guide", n = 0, mats = g.mats, few = false, label = D.GUIDE_LABEL }
+		end
+	end
+	return nil
+end
+
+-- Expected, worst and best value of one disenchant, in whole copper, from materials and net unit prices.
+-- unit(itemID) -> copper after the cut, or nil (no price). Worst = the lowest single outcome (one of the
+-- materials at its smallest quantity), best = the highest. Returns { avg, worst, best } or { missing = ids }.
+function D.Outcomes(mats, unit)
+	local avg, worst, best, missing = 0, nil, 0, {}
+	for _, m in ipairs(mats) do
+		local u = unit(m.itemID)
+		if not u then
+			missing[#missing + 1] = m.itemID
+		else
+			avg = avg + u * m.quantity
+			if m.chance > 0 then
+				local lo, hi = math.floor(u * (m.min or m.perHit)), math.floor(u * (m.max or m.perHit))
+				worst = worst and math.min(worst, lo) or lo
+				best = math.max(best, hi)
+			end
+		end
+	end
+	if #missing > 0 then
+		return { missing = missing }
+	end
+	return { avg = math.floor(avg), worst = worst or 0, best = best }
+end
+
+function D.Volatile(o)
+	return o.worst <= 0 or o.best >= o.worst * D.VOLATILE_SPREAD
+end
+
+-- The most to pay for the item: the average after the cut less the margin; nil when nothing is left.
+function D.MaxBuy(avg, margin)
+	local v = math.floor(avg - margin)
+	return v > 0 and v or nil
+end
+
+-- One band's row: { lo, hi, normal = source, value = outcomes | nil, missing, salvager = source | nil,
+-- salvagerValue, maxBuy, volatile, few }. unit as in Outcomes.
+function D.BandRow(band, env, unit, margin)
+	local row = { lo = band.lo, hi = band.hi, classID = band.classID }
+	row.normal = D.BandSource(band, env, "normal")
+	if row.normal then
+		local o = D.Outcomes(row.normal.mats, unit)
+		if o.missing then
+			row.missing = o.missing
+		else
+			row.value = o
+			row.maxBuy = D.MaxBuy(o.avg, margin)
+			row.volatile = D.Volatile(o) or row.normal.few
+		end
+	end
+	-- the Salvager: measured samples of the band, enough of them, else only the count
+	local s = D.BandSource(band, env, "salvager")
+	row.salvagerN = s and s.n or 0
+	if s and not s.few then
+		row.salvager = s
+		local o = D.Outcomes(s.mats, unit)
+		if o.missing then
+			row.salvagerMissing = o.missing
+		else
+			row.salvagerValue = o
+		end
+	end
+	return row
+end
+
+-- Enchanting skill of the running character: skill, max, or nil when the profession isn't learned.
+function D.EnchantingSkill()
+	if not (GetProfessions and GetProfessionInfo) then
+		return nil
+	end
+	local list = { GetProfessions() }
+	for i = 1, 6 do
+		if list[i] then
+			local ok, _, _, skill, max, _, _, line = pcall(GetProfessionInfo, list[i])
+			if ok and line == D.ENCHANTING and type(skill) == "number" then
+				return skill, max
+			end
+		end
+	end
+end
+
+-- Whether the spellbook holds a disenchant spell (the client's own answer), nil when it can't be asked.
+function D.KnowsDisenchant()
+	if C_SpellBook and C_SpellBook.ContainsAnyDisenchantSpell then
+		local ok, v = pcall(C_SpellBook.ContainsAnyDisenchantSpell)
+		if ok and type(v) == "boolean" then
+			return v
+		end
+	end
+	return nil
+end
+
+-- Net copper per unit of a material at the profit house (after the cut), else the vendor price: the same
+-- rule as ns.DisenchantValue. Second result when nil: "cut" (price but unverified cut) or "price".
+function D.UnitNet(id, details)
+	local v = MaterialValue(id, details or { labels = {}, cutTexts = {} }, {})
+	if v then
+		return v
+	end
+	local sale = ns.AuctionSale(id, 1)
+	return nil, (sale and not sale.cut) and "cut" or "price"
+end

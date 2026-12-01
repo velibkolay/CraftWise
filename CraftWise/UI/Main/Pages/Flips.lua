@@ -3,6 +3,8 @@
 -- per flip, the best items), the history under it, newest first, one row per flip. Period chips: Today, 7
 -- days, 30 days, All. Sources: Flips.lua (F.Stats, F.History); this file only draws them. Row data is kept
 -- apart from the drawing. New design choices here are provisional (the page reuses the Ledger page's look).
+-- The same file also holds Sell › Disenchant (#453, at the end): another AH-buying page of the section, kept
+-- here so no new file (a TOC change) was needed; its maths is ns.Disenchant's band functions, drawn by DE below.
 local _, ns = ...
 local M = ns.Main
 local S = M.Sell
@@ -224,4 +226,237 @@ M.RegisterPage({
 	DockedRow = P.DockedRow, DockedHero = P.DockedHero,
 	Tools = P.Tools, UpdateTools = P.UpdateTools,
 	P = P,
+})
+
+----------------------------------------------------------------------------------------------------
+-- Sell › Disenchant (#453, phase 1): what uncommon gear is worth to disenchant, per item-level band, and the
+-- most to pay for it. One table with a switch: armour | weapons. Values are after the AH cut, the average
+-- next to the worst single outcome. The Salvager column is measured salvager samples only (no model of the
+-- buff exists that is verified); until a band has enough of them it says so, with the count.
+----------------------------------------------------------------------------------------------------
+
+local D = ns.Disenchant
+local DE = {}
+M.DisenchantPage = DE
+
+DE.KINDS = {
+	{ key = "armour", label = L["Armour"], title = L["Uncommon armour"] },
+	{ key = "weapon", label = L["Weapons"], title = L["Uncommon weapons"] },
+}
+local KIND_BY_KEY = {}
+for _, k in ipairs(DE.KINDS) do
+	KIND_BY_KEY[k.key] = k
+end
+
+function DE.Kind()
+	local v = ns.db.settings.disenchantKind
+	return KIND_BY_KEY[v] and v or "armour"
+end
+
+function DE.SetKind(key)
+	ns.db.settings.disenchantKind = key
+	M.Refresh()
+end
+
+local function Names(ids)
+	local out = {}
+	for i, id in ipairs(ids) do
+		out[i] = (S.ItemName(id))
+	end
+	return table.concat(out, ", ")
+end
+
+-- "85 measured" (pooled samples of the band) / "Classic guide" / "3 measured · few samples".
+function DE.SourceText(src)
+	if not src then
+		return nil
+	end
+	if src.source == "guide" then
+		return L["Classic guide"]
+	end
+	local t = (L["%d measured"]):format(src.n)
+	return src.few and (t .. " · " .. L["few samples"]) or t
+end
+
+-- Rows of a kind, in the guide's order: the band maths (ns.Disenchant.BandRow) plus the texts.
+function DE.Rows(kind, env, margin)
+	local cache, why = {}, {}
+	local function unit(id)
+		if cache[id] == nil then
+			local v, reason = D.UnitNet(id)
+			cache[id], why[id] = v or false, reason
+		end
+		return cache[id] or nil
+	end
+	local rows, ids = {}, {}
+	for i, band in ipairs(D.Bands(env.guide, kind)) do
+		local r = D.BandRow(band, env, unit, margin)
+		r.key = i
+		r.name = band.lo == band.hi and tostring(band.lo) or ("%d-%d"):format(band.lo, band.hi)
+		r.why = why
+		r.sourceText = DE.SourceText(r.normal)
+		for _, id in ipairs(r.missing or {}) do
+			ids[#ids + 1] = id
+		end
+		for _, m in ipairs(r.normal and r.normal.mats or {}) do
+			ids[#ids + 1] = m.itemID
+		end
+		rows[#rows + 1] = r
+	end
+	return rows, ids
+end
+
+local function Missing(r, list)
+	local cut, price = {}, {}
+	for _, id in ipairs(list) do
+		table.insert(r.why[id] == "cut" and cut or price, id)
+	end
+	local tip = {}
+	if #price > 0 then
+		tip[#tip + 1] = (L["No price for: %s."]):format(Names(price))
+	end
+	if #cut > 0 then
+		tip[#tip + 1] = (L["The AH cut is unverified for: %s."]):format(Names(cut))
+	end
+	return tip
+end
+
+-- Cell texts, colours and tooltips of a row (r.view = { cells, colors, tips }).
+function DE.View(r)
+	local c, k, t = {}, {}, {}
+	if r.value then
+		c.avg, k.avg = S.Coins(r.value.avg), "text"
+		c.worst, k.worst = S.Coins(r.value.worst), "text2"
+		t.worst = { L["Worst case"], (L["The lowest single disenchant: %s. The best one: %s."]):format(S.Coins(r.value.worst), S.Coins(r.value.best)) }
+		if r.maxBuy then
+			c.maxBuy, k.maxBuy = S.Coins(r.maxBuy), "text"
+		else
+			c.maxBuy, k.maxBuy = M.DASH, "text3"
+			t.maxBuy = { L["Nothing to pay"], L["The value after the cut is not above the margin."] }
+		end
+	else
+		local why = r.normal and Missing(r, r.missing or {}) or { L["No source for this band."] }
+		c.avg, k.avg = L["no price"], "text3"
+		c.worst, k.worst, c.maxBuy, k.maxBuy = M.DASH, "text3", M.DASH, "text3"
+		t.avg = { L["No value for this band"], unpack(why) }
+	end
+	if r.salvagerValue then
+		c.salvager, k.salvager = S.Coins(r.salvagerValue.avg), "text"
+		t.salvager = { L["With the Arcane Salvager"], (L["Measured: %d disenchants. Worst %s, best %s."]):format(r.salvager.n,
+			S.Coins(r.salvagerValue.worst), S.Coins(r.salvagerValue.best)) }
+	elseif r.salvagerMissing then
+		c.salvager, k.salvager = L["no price"], "text3"
+		t.salvager = { L["With the Arcane Salvager"], unpack(Missing(r, r.salvagerMissing)) }
+	else
+		-- no samples: a dash; some, but too few: the progress, "4 of 10" (the rule is in the footer)
+		c.salvager, k.salvager = r.salvagerN > 0 and (L["%d of %d"]):format(r.salvagerN, D.MinSamples()) or M.DASH, "text3"
+		t.salvager = { L["No Salvager data yet"], L["Only your own measured disenchants with the buff count. No bonus is assumed."] }
+	end
+	c.source, k.source = r.sourceText or M.DASH, r.normal and r.normal.few and "skill.orange" or "text2"
+	if r.normal then
+		t.source = { L["Source"], r.normal.label }
+	end
+	if r.volatile then
+		c.mark, k.mark = "!", "skill.orange"
+		local lines = {}
+		if r.normal and r.normal.few then
+			lines[#lines + 1] = L["Few samples: the average may be off."]
+		end
+		if r.value and D.Volatile(r.value) then
+			lines[#lines + 1] = (L["Outcomes are far apart: %s to %s."]):format(S.Coins(r.value.worst), S.Coins(r.value.best))
+		end
+		t.mark = { L["Volatile"], unpack(lines) }
+	end
+	r.view = { cells = c, colors = k, tips = t }
+	return r
+end
+
+function DE.SkillNote()
+	local skill, max = D.EnchantingSkill()
+	local parts = {}
+	if skill then
+		parts[1] = (L["Enchanting %d/%d"]):format(skill, max or skill)
+	elseif D.KnowsDisenchant() == false then
+		parts[1] = L["Enchanting not learned"]
+	end
+	-- the client's table says 0 for every band, but the spell's own check is not seen in game yet
+	parts[#parts + 1] = L["Skill per band: not checked in game yet"]
+	return table.concat(parts, " · ")
+end
+
+function DE.Model()
+	local kind = DE.Kind()
+	local rows, ids = DE.Rows(kind, D.Env(), D.Margin())
+	S.LoadNames(ids)
+	for _, r in ipairs(rows) do
+		DE.View(r)
+	end
+	return { rows = rows, listTitle = KIND_BY_KEY[kind].title, listNote = DE.SkillNote(),
+		footer = (L["After the AH cut, typical prices. Max buy = average less %s. ! = best outcome 3x the worst, or few samples. Salvager: your own disenchants with the buff, a value from %d per band."]):format(S.Coins(D.Margin()) or "0", D.MinSamples()),
+		empty = L["No bands to show."] }
+end
+
+local function Col(key, label, width, font, align)
+	return {
+		key = key, label = label, width = width, font = font or "Figure", align = align or "RIGHT",
+		-- "no price" is words, not a figure: Small, so it doesn't take the figures' monospace spacing
+		fontOf = function(r) if r.view.cells[key] == L["no price"] then return "Small" end end,
+		text = function(r) return r.view.cells[key] or "" end,
+		color = function(r) return r.view.colors[key] or "text" end,
+		tip = function(r) return r.view.tips[key] end,
+	}
+end
+
+DE.COLUMNS = {
+	{ key = "name", label = L["Item level"], width = 90, font = "Body", color = function() return "text" end,
+		text = function(r) return r.name end },
+	Col("avg", L["Average"], 96),
+	Col("worst", L["Worst"], 96),
+	Col("salvager", L["With Salvager"], 100),
+	Col("maxBuy", L["Max buy"], 96, "FigureBold"),
+	Col("mark", "", 24, "FigureBold", "CENTER"),
+	Col("source", L["Source"], nil, "Small", "LEFT"),
+}
+
+function DE.DockedRow(r)
+	local c = r.view.cells
+	return { icon = false, name = (L["Item level %s"]):format(r.name), nameColor = "text",
+		result = r.maxBuy and (L["max"] .. " " .. c.maxBuy) or M.DASH, resultColor = r.maxBuy and "text" or "text3",
+		note = (c.source or "") .. (r.volatile and "  !" or ""), -- the warning goes with it
+		sub = L["Average"] .. " " .. (c.avg or M.DASH) .. "  " .. L["Worst"] .. " " .. (c.worst or M.DASH),
+		tip = r.view.tips.worst }
+end
+
+function DE.Tools(slot)
+	slot.chips = {}
+	local right
+	for i = #DE.KINDS, 1, -1 do
+		local k = DE.KINDS[i]
+		local chip = Style.Chip(slot, k.label)
+		chip:SetScript("OnClick", function()
+			DE.SetKind(k.key)
+		end)
+		if right then
+			chip:SetPoint("RIGHT", right, "LEFT", -8, 0)
+		else
+			chip:SetPoint("RIGHT", slot, "RIGHT", 0, 0)
+		end
+		right = chip
+		slot.chips[k.key] = chip
+	end
+end
+
+function DE.UpdateTools(slot)
+	local kind = DE.Kind()
+	for key, chip in pairs(slot.chips) do
+		chip:SetOn(key == kind)
+	end
+end
+
+M.RegisterPage({
+	key = "disenchant", section = "sell", label = L["Disenchant"], order = 5, prices = true,
+	events = { "PRICES_CHANGED", "BAGS_CHANGED" },
+	columns = DE.COLUMNS, Model = DE.Model, DockedRow = DE.DockedRow,
+	Tools = DE.Tools, UpdateTools = DE.UpdateTools,
+	P = DE,
 })
