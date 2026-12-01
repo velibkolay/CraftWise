@@ -266,15 +266,15 @@ local function Names(ids)
 	return table.concat(out, ", ")
 end
 
--- "pooled 85" / "guide" / "pooled 3 · few samples".
+-- "85 measured" (pooled samples of the band) / "Classic guide" / "3 measured · few samples".
 function DE.SourceText(src)
 	if not src then
 		return nil
 	end
 	if src.source == "guide" then
-		return L["guide"]
+		return L["Classic guide"]
 	end
-	local t = (L["pooled %d"]):format(src.n)
+	local t = (L["%d measured"]):format(src.n)
 	return src.few and (t .. " · " .. L["few samples"]) or t
 end
 
@@ -348,7 +348,8 @@ function DE.View(r)
 		c.salvager, k.salvager = L["no price"], "text3"
 		t.salvager = { L["With the Arcane Salvager"], unpack(Missing(r, r.salvagerMissing)) }
 	else
-		c.salvager, k.salvager = (L["no Salvager data yet (%d of %d)"]):format(r.salvagerN, D.MinSamples()), "text3"
+		-- no samples: a dash; some, but too few: the progress, "4 of 10" (the rule is in the footer)
+		c.salvager, k.salvager = r.salvagerN > 0 and (L["%d of %d"]):format(r.salvagerN, D.MinSamples()) or M.DASH, "text3"
 		t.salvager = { L["No Salvager data yet"], L["Only your own measured disenchants with the buff count. No bonus is assumed."] }
 	end
 	c.source, k.source = r.sourceText or M.DASH, r.normal and r.normal.few and "skill.orange" or "text2"
@@ -378,9 +379,8 @@ function DE.SkillNote()
 	elseif D.KnowsDisenchant() == false then
 		parts[1] = L["Enchanting not learned"]
 	end
-	if D.SKILL_REQUIRED == 0 then
-		parts[#parts + 1] = L["No skill needed in any band (client table)"]
-	end
+	-- the client's table says 0 for every band, but the spell's own check is not seen in game yet
+	parts[#parts + 1] = L["Skill per band: not checked in game yet"]
 	return table.concat(parts, " · ")
 end
 
@@ -392,13 +392,15 @@ function DE.Model()
 		DE.View(r)
 	end
 	return { rows = rows, listTitle = KIND_BY_KEY[kind].title, listNote = DE.SkillNote(),
-		footer = (L["After the AH cut, typical prices. Max buy = average less %s. Salvager: your own measured disenchants only."]):format(S.Coins(D.Margin()) or "0"),
+		footer = (L["After the AH cut, typical prices. Max buy = average less %s. ! = best outcome 3x the worst, or few samples. Salvager: your own disenchants with the buff, a value from %d per band."]):format(S.Coins(D.Margin()) or "0", D.MinSamples()),
 		empty = L["No bands to show."] }
 end
 
 local function Col(key, label, width, font, align)
 	return {
 		key = key, label = label, width = width, font = font or "Figure", align = align or "RIGHT",
+		-- "no price" is words, not a figure: Small, so it doesn't take the figures' monospace spacing
+		fontOf = function(r) if r.view.cells[key] == L["no price"] then return "Small" end end,
 		text = function(r) return r.view.cells[key] or "" end,
 		color = function(r) return r.view.colors[key] or "text" end,
 		tip = function(r) return r.view.tips[key] end,
@@ -410,17 +412,17 @@ DE.COLUMNS = {
 		text = function(r) return r.name end },
 	Col("avg", L["Average"], 96),
 	Col("worst", L["Worst"], 96),
-	Col("salvager", L["With Salvager"], 176, "Small"),
+	Col("salvager", L["With Salvager"], 100),
 	Col("maxBuy", L["Max buy"], 96, "FigureBold"),
+	Col("mark", "", 24, "FigureBold", "CENTER"),
 	Col("source", L["Source"], nil, "Small", "LEFT"),
-	Col("mark", "", 22, "FigureBold", "CENTER"),
 }
 
 function DE.DockedRow(r)
 	local c = r.view.cells
 	return { icon = false, name = (L["Item level %s"]):format(r.name), nameColor = "text",
 		result = r.maxBuy and (L["max"] .. " " .. c.maxBuy) or M.DASH, resultColor = r.maxBuy and "text" or "text3",
-		note = c.source,
+		note = (c.source or "") .. (r.volatile and "  !" or ""), -- the warning goes with it
 		sub = L["Average"] .. " " .. (c.avg or M.DASH) .. "  " .. L["Worst"] .. " " .. (c.worst or M.DASH),
 		tip = r.view.tips.worst }
 end

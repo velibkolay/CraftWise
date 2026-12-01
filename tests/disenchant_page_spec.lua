@@ -146,10 +146,10 @@ it("page: rows per band for armour and weapons, texts for the cells, the missing
 	local r = DE.View(rows[2])
 	eq(r.name, "16-20")
 	assert(r.view.cells.avg and r.view.cells.avg ~= "no price", "average shown")
-	eq(r.view.cells.source, "guide")
-	assert(r.view.cells.salvager:find("no Salvager data yet", 1, true), r.view.cells.salvager)
-	assert(r.view.cells.salvager:find("0 of 10", 1, true), r.view.cells.salvager)
-	eq(r.view.cells.mark, "!", "the shard makes the outcomes far apart")
+	eq(r.view.cells.source, "Classic guide")
+	eq(r.view.cells.salvager, M.DASH, "no samples: a dash")
+	eq(r.view.colors.salvager, "text3")
+eq(r.view.cells.mark, "!", "the shard makes the outcomes far apart")
 	-- no price for the shard: the row is still there
 	stub.ah[SHARD] = nil
 	rows = DE.Rows("armour", ns.Disenchant.Env(), 2000)
@@ -162,6 +162,13 @@ it("page: rows per band for armour and weapons, texts for the cells, the missing
 	eq(DE.Rows("weapon", ns.Disenchant.Env(), 2000)[2].classID, 2)
 	local model = DE.Model()
 	eq(model.listTitle, "Uncommon weapons")
+	assert(model.listNote:find("not checked in game yet", 1, true) and not model.listNote:find("No skill needed", 1, true), model.listNote)
+	assert(model.footer:find("! = best outcome", 1, true), model.footer)
+	-- some salvager samples, too few: the progress only
+	local env = ns.Disenchant.Env()
+	env.samples = { [Key(MACE, 2, 18, 4, "salvager")] = { count = 4, materials = { [DUST] = Mat(16, 4, 4, 4) } } }
+	local row = DE.View(DE.Rows("armour", env, 0)[2])
+	eq(row.view.cells.salvager, "4 of 10")
 end)
 
 it("docked: a row reads band, max buy, source and the average and worst", function()
@@ -173,5 +180,5 @@ it("docked: a row reads band, max buy, source and the average and worst", functi
 	eq(v.name, "Item level 16-20"); eq(v.icon, false)
 	assert(v.result:find("max ", 1, true), v.result)
 	assert(v.sub:find("Average", 1, true) and v.sub:find("Worst", 1, true), v.sub)
-	eq(v.note, "guide")
+	assert(v.note:find("Classic guide", 1, true) and v.note:find("!", 1, true), v.note)
 end)

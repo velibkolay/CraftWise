@@ -227,11 +227,11 @@ function List:InitRow(b, element)
 		else
 			local cell = b.cells[i]
 			if not cell then
-				cell = Style.Text(b, col.font or "Body", "text")
+				cell = Style.Text(b, col.fontOf and col.fontOf(data) or col.font or "Body", "text")
 				cell:SetWordWrap(false)
 				b.cells[i] = cell
 			end
-			cell:SetFontObject(Style.Fonts[col.font or "Body"])
+			cell:SetFontObject(Style.Fonts[col.fontOf and col.fontOf(data) or col.font or "Body"]) -- fontOf: a cell with a font of its own
 			local color = Style.Color(col.color and col.color(data) or "text")
 			cell:SetTextColor(color[1], color[2], color[3], 1)
 			cell:ClearAllPoints()
