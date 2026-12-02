@@ -417,6 +417,7 @@ end
 local function OnUpdate()
 	T.Render(GetTime())
 end
+OnUpdate = ns.Timed("LootToast: render", OnUpdate)
 
 -- Move (unlocked): the whole area shows as a dark box (C.sheet at 0.6) with a 1 unit C.text outline and its label; drag it.
 local function ApplyLock()

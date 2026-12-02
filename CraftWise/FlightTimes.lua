@@ -314,7 +314,7 @@ function Fl.ShowBar()
 	end
 	elapsed = 0
 	UpdateBar()
-	bar:SetScript("OnUpdate", OnBarUpdate)
+	bar:SetScript("OnUpdate", ns.Timed("FlightTimes: bar", OnBarUpdate))
 	bar:Show()
 end
 

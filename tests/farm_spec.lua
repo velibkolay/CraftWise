@@ -1112,9 +1112,9 @@ it("fade (#163): off by default; on, the tracker sits at 40 % away from the mous
 	f:GetScript("OnLeave")(f)
 	tick(ns, 0.14)
 	eq(f.alpha, 1, "still over the tracker")
-	-- Leaving through a child doesn't fire the frame's OnLeave: the per-frame check sees it.
+	-- Leaving through a child doesn't fire the frame's OnLeave: the 0.1 s check sees it (#459).
 	f.mouseOver = false
-	f:GetScript("OnUpdate")(f, 0.016)
+	f:GetScript("OnUpdate")(f, 0.1)
 	tick(ns, 0.14)
 	eq(f.alpha, 0.4)
 	-- Off again: 100 %, whatever the mouse does.
@@ -1123,7 +1123,7 @@ it("fade (#163): off by default; on, the tracker sits at 40 % away from the mous
 	tick(ns, 0.14)
 	eq(f.alpha, 1)
 	f:GetScript("OnLeave")(f)
-	f:GetScript("OnUpdate")(f, 0.016)
+	f:GetScript("OnUpdate")(f, 0.1)
 	tick(ns, 0.14)
 	eq(f.alpha, 1)
 end)
@@ -1141,11 +1141,11 @@ it("fade: covers the mini strip too, and a tracker shown away from the mouse sta
 	eq(f.alpha, 0.4, "the strip fades")
 	-- Over the strip (the mini button covers the frame, so the frame reports the mouse over it).
 	f.mouseOver = true
-	f:GetScript("OnUpdate")(f, 0.016)
+	f:GetScript("OnUpdate")(f, 0.1)
 	tick(ns, 0.14)
 	eq(f.alpha, 1, "hovering the strip")
 	f.mouseOver = false
-	f:GetScript("OnUpdate")(f, 0.016)
+	f:GetScript("OnUpdate")(f, 0.1)
 	tick(ns, 0.05)
 	assert(f.alpha < 1 and f.alpha > 0.4, "fading: " .. f.alpha)
 	-- Back to full mid-fade: the fade goes on to 40 %.

@@ -292,6 +292,8 @@ local function Step(_, elapsed)
 	end
 end
 
+local TimedStep = ns.Timed("Style: tween step", Step)
+
 -- Runs fn(progress 0..1) every frame for duration seconds; a new tween with the same owner and key
 -- replaces the running one.
 function Style.Tween(owner, key, duration, ease, fn)
@@ -303,7 +305,7 @@ function Style.Tween(owner, key, duration, ease, fn)
 	local e = Style.Easing[ease or "linear"]
 	fn(e(0))
 	table.insert(tweens, { owner = owner, key = key, duration = duration, ease = e, fn = fn, t = 0 })
-	driver:SetScript("OnUpdate", Step)
+	driver:SetScript("OnUpdate", TimedStep)
 end
 
 ---------------------------------------------------------------------------------------------------

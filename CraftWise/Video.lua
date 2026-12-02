@@ -83,9 +83,9 @@ local function BuildWindow()
 		window:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -260, 160)
 	end
 	window:Hide()
-	window:SetScript("OnUpdate", function(_, elapsed)
+	window:SetScript("OnUpdate", ns.Timed("Video: frame step", function(_, elapsed)
 		Video.Tick(elapsed)
-	end)
+	end))
 end
 
 local function ShowFrame()

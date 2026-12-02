@@ -10,6 +10,7 @@ frameMeta.__index = function(t, k)
 	return nil
 end
 function frameMeta.RegisterEvent(self, e) self.events[e] = true end
+function frameMeta.RegisterUnitEvent(self, e, ...) self.events[e] = true; self.unitEvents = self.unitEvents or {}; self.unitEvents[e] = { ... } end
 function frameMeta.UnregisterEvent(self, e) self.events[e] = nil end
 function frameMeta.SetScript(self, name, fn) self.scripts[name] = fn end
 function frameMeta.GetScript(self, name) return self.scripts[name] end

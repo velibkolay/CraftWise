@@ -802,6 +802,8 @@ end
 
 local fadeAlpha, fadeTarget = 1, 1
 
+FF.FADE_POLL = 0.1 -- seconds between the hover checks of the fade (#459)
+
 function FF.FadeEnabled()
 	local s = Settings()
 	return s ~= nil and s.fade == true
@@ -930,18 +932,27 @@ local function Build()
 		FF.ApplyFade()
 	end)
 
-	local elapsed = 0
-	frame:SetScript("OnUpdate", function(_, dt)
-		if FF.FadeEnabled() then
-			FF.ApplyFade()
+	-- One call every 0.1 s (#459, was every frame): the fade's hover check for the children and the 1 s tick.
+	local elapsed, fadeElapsed = 0, 0
+	frame:SetScript("OnUpdate", ns.Timed("FarmFrame.lua: tick", function(_, dt)
+		dt = dt or 0
+		fadeElapsed = fadeElapsed + dt
+		elapsed = elapsed + dt
+		if fadeElapsed < FF.FADE_POLL and elapsed < 1 then
+			return
 		end
-		elapsed = elapsed + (dt or 0)
+		if fadeElapsed >= FF.FADE_POLL then
+			fadeElapsed = 0
+			if FF.FadeEnabled() then
+				FF.ApplyFade()
+			end
+		end
 		if elapsed >= 1 then
 			elapsed = 0
 			Farm.Tick()
 			FF.Refresh()
 		end
-	end)
+	end))
 
 	Place()
 	FF.ApplyLock()

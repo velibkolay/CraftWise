@@ -363,13 +363,13 @@ local function BuildAHBar()
 	bar.hint:SetJustifyH("LEFT")
 	bar.hint:SetWordWrap(false)
 	local elapsed = 0
-	bar:SetScript("OnUpdate", function(self, dt)
+	bar:SetScript("OnUpdate", ns.Timed("Main: AH bar poll", function(self, dt)
 		elapsed = elapsed + (dt or 0)
 		if elapsed >= AH_BAR_POLL then
 			elapsed = 0
 			M.UpdateAHBar()
 		end
-	end)
+	end))
 	return bar
 end
 
@@ -1328,7 +1328,7 @@ local function Build()
 		M.Refresh()
 	end)
 	local elapsed = 0
-	f:SetScript("OnUpdate", function(_, dt)
+	f:SetScript("OnUpdate", ns.Timed("Main: window tick", function(_, dt)
 		if sizing then
 			SizingStep(dt)
 		end
@@ -1348,7 +1348,7 @@ local function Build()
 		if kind ~= before then
 			M.Refresh() -- scan started or ended, prices went stale: the page follows
 		end
-	end)
+	end))
 	f:Hide()
 	M.ApplyEscape()
 	M.ApplyLayout()

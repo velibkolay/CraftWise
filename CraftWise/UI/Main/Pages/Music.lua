@@ -662,7 +662,7 @@ local function Build(body)
 	add.msg:SetPoint("LEFT", add.btn, "RIGHT", 12, 0)
 
 	local elapsed = 0
-	body:SetScript("OnUpdate", function(_, dt)
+	body:SetScript("OnUpdate", ns.Timed("Music page: poll", function(_, dt)
 		elapsed = elapsed + (dt or 0)
 		if elapsed < Mu.POLL then
 			return
@@ -674,7 +674,7 @@ local function Build(body)
 		elseif p then
 			UpdateTime(body.card, p)
 		end
-	end)
+	end))
 end
 
 -- Docked or window: the page's parts sit in the scroll's child (docked) or on the body.

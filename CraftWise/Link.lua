@@ -69,7 +69,6 @@ local bucket, refilledAt = Link.BURST, nil
 local pausedUntil = 0
 local xidCounter = 0
 local stats = { sent = 0, rejected = 0, received = 0, resent = 0, throttled = 0 }
-local ticker
 local lastWhisper = {} -- peer key -> GetTime() of the last Link whisper sent to it (#362)
 
 local function Now()
@@ -788,21 +787,37 @@ local function Busy()
 	return false
 end
 
--- A frame ticks the pump while there is anything to do, and every few seconds otherwise (hellos).
-local acc = 0
+-- One timer drives the pump (#459): every 0.2 s while there is anything to do, every few seconds otherwise
+-- (hellos). No frame script: idle, the cost is one timer call per IDLE_SECONDS. Work that arrives while an idle
+-- timer waits calls Wake, which brings the timer forward.
+Link.BUSY_SECONDS = 0.2
+Link.IDLE_SECONDS = 5
+local timer, timerDelay
+local function Arm(delay)
+	if timer then
+		timer:Cancel()
+	end
+	timerDelay = delay
+	timer = C_Timer.NewTimer(delay, ns.Timed("Link.lua pump", function()
+		timer, timerDelay = nil, nil
+		pcall(Link.Pump)
+		Arm(Busy() and Link.BUSY_SECONDS or Link.IDLE_SECONDS)
+	end))
+end
+
 function Link.Wake()
-	if not Link.ENABLED or ticker or not CreateFrame or not db then
+	if not Link.ENABLED or not C_Timer or not C_Timer.NewTimer or not db then
 		return
 	end
-	ticker = CreateFrame("Frame")
-	ticker:SetScript("OnUpdate", function(_, elapsed)
-		acc = acc + elapsed
-		if acc < (Busy() and 0.2 or 5) then
-			return
-		end
-		acc = 0
-		pcall(Link.Pump)
-	end)
+	local want = Busy() and Link.BUSY_SECONDS or Link.IDLE_SECONDS
+	if not timer or want < timerDelay then
+		Arm(want)
+	end
+end
+
+-- For the specs: the delay the pump waits now, or nil when no timer runs.
+function Link.TimerDelay()
+	return timer and timerDelay or nil
 end
 
 ----------------------------------------------------------------------------------------------------

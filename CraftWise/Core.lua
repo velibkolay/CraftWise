@@ -65,7 +65,14 @@ end
 local function Register(event)
 	if not handlers[event] then
 		handlers[event] = {}
-		local ok = pcall(frame.RegisterEvent, frame, event)
+		-- #459: every UNIT_SPELLCAST_* handler of the addon (Crafts, Music, Video) only reads the player's own
+		-- casts, so the client is asked for those alone; other units' casts never reach Lua.
+		local ok
+		if event:find("^UNIT_SPELLCAST_") and frame.RegisterUnitEvent then
+			ok = pcall(frame.RegisterUnitEvent, frame, event, "player")
+		else
+			ok = pcall(frame.RegisterEvent, frame, event)
+		end
 		if not ok then
 			ns.unknownEvents[#ns.unknownEvents + 1] = event
 		end

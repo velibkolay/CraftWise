@@ -1563,3 +1563,13 @@ No TOC change; `/reload` is enough. Needs AH prices for dust, essence and shards
 - [ ] Salvager column: without your own salvager disenchants the column shows a dash; with 1-9 it shows "4 of 10". After 10+ disenchants with the buff in a band (Disenchantry records them) that band shows a measured value; hover shows worst and best. No bonus is ever assumed.
 - [ ] A band whose material has no price shows "no price" and the hover names the material; the row stays.
 - [ ] Skill: the line next to the title says "Enchanting N/M" (enchanters) and "Skill per band: not checked in game yet". Check in game that a character with Enchanting 1 can disenchant an uncommon item of level 61-65 (client table says SkillRequired 0 everywhere); a character without Enchanting: the line says "Enchanting not learned" when the spellbook has no disenchant spell.
+
+## Idle cost (#459)
+No TOC change; `/reload` is enough. Baseline before the change on the Mac alt client: 0.24 ms/frame and 45-54 MB while idle.
+- [ ] Re-measure idle: stand still (no window open, no farm tracker, Link off) and run `/vperf addons` twice, 60 s apart. CraftWise's ms/frame should be near zero and flat.
+- [ ] Re-measure while travelling: fly or ride a route for a minute, then `/vperf addons` again. Note CraftWise's ms/frame and memory next to the idle numbers.
+- [ ] Settings › Debug › Record for the same minute, then read the report: the recorder now names the frame and timer drivers under "Hooks and timers": `FarmFrame.lua: tick`, `Farm page: tick`, `Main: window tick`, `Main: AH bar poll`, `Link.lua pump`, `Restock: check`, `Auctions: watch tick`, `Auctions page: watch countdown`, `LootToast: render`, `Style: tween step`, `States: skeleton step`, `MinimapStyle: reveal poll`, `FlightTimes: bar`, `Music page: poll`, `Video: frame step`. Nothing but event handlers and the 30 s `Restock: check` should appear in a still minute with nothing open.
+- [ ] Farm tracker with "Fade to 40 %" on: it still fades when the mouse leaves through one of its rows and comes back when it enters (the check runs ten times a second now).
+- [ ] Sell › Auctions: the watch countdown moves while the page shows and stops costing anything after you leave the page.
+- [ ] Link (when it is switched on again): hellos still find the other character within a few seconds; a transfer still runs at the fast rate and the pump returns to the 5 s idle timer when it ends.
+- [ ] Memory: `/vperf addons` memory after login, after opening Look up › Items (the item slices) and after closing it; note which step raises it.
