@@ -1559,7 +1559,7 @@ No TOC change; `/reload` is enough. List a commodity stack (for example 20 of on
 ## Sell › Disenchant (#453, phase 1)
 No TOC change; `/reload` is enough. Needs AH prices for dust, essence and shards (a scan, or Auctionator).
 - [ ] Sell has a "Disenchant" page after Flips. Armour | Weapons chips switch the table; one row per item-level band (5-15 ... 61-65).
-- [ ] Every priced band shows Average and Worst after the AH cut, Max buy = average less the margin (Settings › Disenchant › Disenchant margin, default 20s), and the source ("Classic guide", "N measured", "N measured · few samples"). A "!" marks bands whose best outcome is 3x the worst or whose samples are few.
+- [ ] Every priced band shows Average and Worst after the AH cut, Max buy = average less the margin (Settings › Disenchant › Disenchant margin, a percentage, default 15%), and the source ("Classic guide", "N measured", "N measured · few samples"). A "!" marks bands whose best outcome is 3x the worst or whose samples are few.
 - [ ] Salvager column: without your own salvager disenchants the column shows a dash; with 1-9 it shows "4 of 10". After 10+ disenchants with the buff in a band (Disenchantry records them) that band shows a measured value; hover shows worst and best. No bonus is ever assumed.
 - [ ] A band whose material has no price shows "no price" and the hover names the material; the row stays.
 - [ ] Skill: the line next to the title says "Enchanting N/M" (enchanters) and "Skill per band: not checked in game yet". Check in game that a character with Enchanting 1 can disenchant an uncommon item of level 61-65 (client table says SkillRequired 0 everywhere); a character without Enchanting: the line says "Enchanting not learned" when the spellbook has no disenchant spell.

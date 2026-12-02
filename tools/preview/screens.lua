@@ -169,6 +169,11 @@ end
 Screens.disenchant = { help = "Sell > Disenchant: value per item-level band (invented prices and samples)",
 	run = function(ctx) disenchant(ctx, "armour") end }
 Screens["disenchant-weapons"] = { help = "Sell > Disenchant, weapons", run = function(ctx) disenchant(ctx, "weapon") end }
+Screens["settings-disenchant"] = { help = "Settings > Disenchant (the margin stepper)",
+	run = function(ctx)
+		ctx.ns.Main.UI().settingsGroup = "disenchant"
+		open(ctx, "settings")
+	end }
 Screens["disenchant-docked"] = { help = "Sell > Disenchant in the docked layout (dockLeft)",
 	run = function(ctx) disenchant(ctx, "armour", "dockLeft") end }
 

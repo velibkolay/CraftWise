@@ -55,15 +55,24 @@ it("outcomes: the average, the lowest single outcome and the best one, in whole 
 	eq(o.avg, nil); eq(#o.missing, 1); eq(o.missing[1], ESSENCE)
 end)
 
-it("max buy: the average less the margin, nothing when no more than the margin is left", function()
+it("max buy: the average less a percentage, rounded down; nothing when nothing is left", function()
 	local ns = Load()
 	local D = ns.Disenchant
-	eq(D.MaxBuy(5000, 2000), 3000)
-	eq(D.MaxBuy(2000, 2000), nil)
-	eq(D.MaxBuy(1500, 2000), nil)
-	eq(D.Margin(), 2000, "default 20 silver")
-	ns.db.settings.disenchantMargin = 500
-	eq(D.Margin(), 500)
+	eq(D.MaxBuy(10000, 15), 8500)
+	eq(D.MaxBuy(10000, 0), 10000, "0% keeps the whole average")
+	eq(D.MaxBuy(999, 15), 849, "rounded down")
+	eq(D.MaxBuy(0, 15), nil)
+	eq(D.MaxBuy(10000, 100), nil)
+	eq(D.MarginPct(), 15, "default 15%")
+	ns.db.settings.disenchantMarginPct = 30
+	eq(D.MarginPct(), 30)
+	ns.db.settings.disenchantMarginPct = 200
+	eq(D.MarginPct(), 90, "clamped")
+	ns.db.settings.disenchantMarginPct = -5
+	eq(D.MarginPct(), 0)
+	ns.db.settings.disenchantMarginPct = 12.7
+	eq(D.MarginPct(), 12, "whole percent")
+	eq(ns.db.settings.disenchantMargin, nil, "the old flat margin key is gone")
 end)
 
 it("Salvager: measured salvager samples of the band only; too few is no value, just the count", function()
@@ -71,23 +80,23 @@ it("Salvager: measured salvager samples of the band only; too few is no value, j
 	local D = ns.Disenchant
 	local band, env = Band16(ns)
 	local unit = Unit({ [DUST] = 95, [ESSENCE] = 380, [SHARD] = 1900 })
-	local r = D.BandRow(band, env, unit, 2000)
+	local r = D.BandRow(band, env, unit, 15)
 	eq(r.salvager, nil); eq(r.salvagerValue, nil); eq(r.salvagerN, 0, "no data: no value, never a modelled bonus")
 	-- 4 salvager disenchants of the band: below the minimum of 10
 	env.samples = { [Key(MACE, 2, 18, 4, "salvager")] = { count = 4, materials = { [DUST] = Mat(16, 4, 4, 4) } },
 		[Key(MACE, 2, 18, 4)] = { count = 50, materials = { [DUST] = Mat(100, 50, 2, 2) } } }
-	r = D.BandRow(band, env, unit, 2000)
+	r = D.BandRow(band, env, unit, 15)
 	eq(r.salvagerN, 4); eq(r.salvagerValue, nil)
 	eq(r.normal.source, "pooled", "the normal records answer the normal column"); eq(r.normal.n, 50)
 	-- 12 of them: the measured value, apart from the normal one
 	env.samples[Key(MACE, 2, 18, 4, "salvager")] = { count = 12, materials = { [DUST] = Mat(60, 12, 4, 6) } }
-	r = D.BandRow(band, env, unit, 2000)
+	r = D.BandRow(band, env, unit, 15)
 	eq(r.salvagerN, 12); eq(r.salvager.source, "pooled")
 	eq(r.salvagerValue.avg, 5 * 95); eq(r.salvagerValue.worst, 4 * 95); eq(r.salvagerValue.best, 6 * 95)
 	-- another class's or level's records don't count
 	env.samples = { [Key(MACE, 2, 18, 2, "salvager")] = { count = 40, materials = { [DUST] = Mat(40, 40, 1, 1) } },
 		[Key(MACE, 2, 30, 4, "salvager")] = { count = 40, materials = { [DUST] = Mat(40, 40, 1, 1) } } }
-	eq(D.BandRow(band, env, unit, 2000).salvagerN, 0)
+	eq(D.BandRow(band, env, unit, 15).salvagerN, 0)
 end)
 
 it("band row: guide source, max buy, volatility; few pooled samples marked", function()
@@ -95,20 +104,20 @@ it("band row: guide source, max buy, volatility; few pooled samples marked", fun
 	local D = ns.Disenchant
 	local band, env = Band16(ns)
 	local unit = Unit({ [DUST] = 95, [ESSENCE] = 380, [SHARD] = 1900 })
-	local r = D.BandRow(band, env, unit, 100)
+	local r = D.BandRow(band, env, unit, 15)
 	eq(r.normal.source, "guide"); eq(r.value.avg, math.floor(0.75 * 2.5 * 95 + 0.2 * 1.5 * 380 + 0.05 * 1900))
-	eq(r.maxBuy, r.value.avg - 100); eq(r.volatile, true)
+	eq(r.maxBuy, math.floor(r.value.avg * 0.85)); eq(r.volatile, true)
 	-- three pooled disenchants of dust, 2 each: tight, but few
 	env.samples = { [Key(MACE, 2, 18, 4)] = { count = 3, materials = { [DUST] = Mat(6, 3, 2, 2) } } }
-	r = D.BandRow(band, env, unit, 100)
+	r = D.BandRow(band, env, unit, 15)
 	eq(r.normal.source, "pooled"); eq(r.normal.few, true); eq(r.value.avg, 190); eq(r.volatile, true)
-	eq(r.maxBuy, 90)
+	eq(r.maxBuy, 161)
 	-- the same with enough
 	env.samples[Key(MACE, 2, 18, 4)] = { count = 30, materials = { [DUST] = Mat(60, 30, 2, 2) } }
-	r = D.BandRow(band, env, unit, 100)
+	r = D.BandRow(band, env, unit, 15)
 	eq(r.normal.few, false); eq(r.volatile, false)
 	-- a missing price: the row stays, with the ids
-	r = D.BandRow(band, env, Unit({}), 100)
+	r = D.BandRow(band, env, Unit({}), 15)
 	eq(r.value, nil); eq(r.missing[1], DUST); eq(r.maxBuy, nil)
 end)
 
@@ -141,7 +150,7 @@ it("page: rows per band for armour and weapons, texts for the cells, the missing
 	local M = ns.Main
 	local DE = M.DisenchantPage
 	eq(DE.Kind(), "armour")
-	local rows = DE.Rows("armour", ns.Disenchant.Env(), 2000)
+	local rows = DE.Rows("armour", ns.Disenchant.Env(), 15)
 	eq(#rows, #ns.DisenchantGuide.uncommon)
 	local r = DE.View(rows[2])
 	eq(r.name, "16-20")
@@ -152,14 +161,14 @@ it("page: rows per band for armour and weapons, texts for the cells, the missing
 eq(r.view.cells.mark, "!", "the shard makes the outcomes far apart")
 	-- no price for the shard: the row is still there
 	stub.ah[SHARD] = nil
-	rows = DE.Rows("armour", ns.Disenchant.Env(), 2000)
+	rows = DE.Rows("armour", ns.Disenchant.Env(), 15)
 	r = DE.View(rows[2])
 	eq(r.view.cells.avg, "no price"); eq(r.view.cells.maxBuy, M.DASH)
 	assert(r.view.tips.avg[2]:find("No price for", 1, true), r.view.tips.avg[2])
 	-- the switch
 	DE.SetKind("weapon")
 	eq(DE.Kind(), "weapon")
-	eq(DE.Rows("weapon", ns.Disenchant.Env(), 2000)[2].classID, 2)
+	eq(DE.Rows("weapon", ns.Disenchant.Env(), 15)[2].classID, 2)
 	local model = DE.Model()
 	eq(model.listTitle, "Uncommon weapons")
 	assert(model.listNote:find("not checked in game yet", 1, true) and not model.listNote:find("No skill needed", 1, true), model.listNote)
