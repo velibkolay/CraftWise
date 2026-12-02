@@ -80,3 +80,20 @@ it("Perf: raw drivers report to the recorder while recording (the Link pump)", f
 	local text = table.concat(ns.Perf.Stop(), "\n")
 	assert(text:find("Link.lua pump", 1, true), text)
 end)
+
+it("Core: UNIT_SPELLCAST_* events are registered for the player only, every other event plainly", function()
+	local ns = LoadAddon()
+	local f = ns.eventFrame
+	local n = 0
+	for event in pairs(f.events) do
+		if event:find("^UNIT_SPELLCAST_") then
+			n = n + 1
+			assert(f.unitEvents and f.unitEvents[event], event .. " not a unit event")
+			eq(f.unitEvents[event][1], "player", event)
+		else
+			assert(not (f.unitEvents and f.unitEvents[event]), event .. " should be a plain event")
+		end
+	end
+	assert(n == 7, "spellcast events registered: " .. n)
+	assert(f.events.BAG_UPDATE_DELAYED, "plain events stay")
+end)
