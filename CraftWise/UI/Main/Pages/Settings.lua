@@ -634,7 +634,7 @@ local function Groups()
 			return L["Disenchantry's records aren't loaded: the Classic table (guide) is used. Install Disenchantry and disenchant to get measured values."]
 		end },
 		{ key = "minSamples", kind = "stepper", label = L["Few samples below"],
-			sub = L["Values from fewer disenchants than this are marked \"few samples\"."],
+			sub = L["Fewer show \"few samples\"."],
 			get = function() return ns.Disenchant.MinSamples() end,
 			down = function()
 				S().disenchantMinSamples = math.max(1, ns.Disenchant.MinSamples() - 1)
@@ -646,7 +646,7 @@ local function Groups()
 			end,
 			format = function(v) return tostring(v) end },
 		{ key = "margin", kind = "stepper", label = L["Disenchant margin"],
-			sub = L["Sell › Disenchant: max buy = average value after the cut less this share."],
+			sub = L["Max buy = average less this share."],
 			get = function() return ns.Disenchant.MarginPct() end,
 			down = function()
 				S().disenchantMarginPct = Set.StepCopper(ns.Disenchant.MarginPct(), -1, ns.Disenchant.MARGIN_PCT_STEPS)
