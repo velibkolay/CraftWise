@@ -279,7 +279,7 @@ function DE.SourceText(src)
 end
 
 -- Rows of a kind, in the guide's order: the band maths (ns.Disenchant.BandRow) plus the texts.
-function DE.Rows(kind, env, margin)
+function DE.Rows(kind, env, pct)
 	local cache, why = {}, {}
 	local function unit(id)
 		if cache[id] == nil then
@@ -290,7 +290,7 @@ function DE.Rows(kind, env, margin)
 	end
 	local rows, ids = {}, {}
 	for i, band in ipairs(D.Bands(env.guide, kind)) do
-		local r = D.BandRow(band, env, unit, margin)
+		local r = D.BandRow(band, env, unit, pct)
 		r.key = i
 		r.name = band.lo == band.hi and tostring(band.lo) or ("%d-%d"):format(band.lo, band.hi)
 		r.why = why
@@ -332,7 +332,7 @@ function DE.View(r)
 			c.maxBuy, k.maxBuy = S.Coins(r.maxBuy), "text"
 		else
 			c.maxBuy, k.maxBuy = M.DASH, "text3"
-			t.maxBuy = { L["Nothing to pay"], L["The value after the cut is not above the margin."] }
+			t.maxBuy = { L["Nothing to pay"], L["Nothing is left after the margin."] }
 		end
 	else
 		local why = r.normal and Missing(r, r.missing or {}) or { L["No source for this band."] }
@@ -386,13 +386,13 @@ end
 
 function DE.Model()
 	local kind = DE.Kind()
-	local rows, ids = DE.Rows(kind, D.Env(), D.Margin())
+	local rows, ids = DE.Rows(kind, D.Env(), D.MarginPct())
 	S.LoadNames(ids)
 	for _, r in ipairs(rows) do
 		DE.View(r)
 	end
 	return { rows = rows, listTitle = KIND_BY_KEY[kind].title, listNote = DE.SkillNote(),
-		footer = (L["After the AH cut, typical prices. Max buy = average less %s. ! = best outcome 3x the worst, or few samples. Salvager: your own disenchants with the buff, a value from %d per band."]):format(S.Coins(D.Margin()) or "0", D.MinSamples()),
+		footer = (L["After the AH cut, typical prices. Max buy = average less %d%%. ! = best outcome 3x the worst, or few samples. Salvager: your own disenchants with the buff, a value from %d per band."]):format(D.MarginPct(), D.MinSamples()),
 		empty = L["No bands to show."] }
 end
 

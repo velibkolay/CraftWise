@@ -369,12 +369,12 @@ D.ENCHANTING = 333 -- the Enchanting skill line (Recipes.lua icons)
 -- build 1.60.1.70938 (wago.tools/db2/ItemDisenchantLoot, read 2026-12-01). The spell itself is Enchanting's.
 D.SKILL_REQUIRED = 0
 D.VOLATILE_SPREAD = 3 -- best outcome at least this many times the worst: marked volatile (a display threshold)
-D.DEFAULT_MARGIN = 2000 -- copper: 20 silver
-D.MARGIN_STEPS = { 0, 500, 1000, 2000, 3000, 5000, 10000, 20000, 50000 }
+D.DEFAULT_MARGIN_PCT = 15 -- percent of the average value kept back from the max buy
+D.MARGIN_PCT_STEPS = { 0, 5, 10, 15, 20, 25, 30, 40, 50 }
 
-function D.Margin()
-	local n = ns.db and tonumber(ns.db.settings.disenchantMargin)
-	return n and math.max(0, math.floor(n)) or D.DEFAULT_MARGIN
+function D.MarginPct()
+	local n = ns.db and tonumber(ns.db.settings.disenchantMarginPct)
+	return n and math.min(90, math.max(0, math.floor(n))) or D.DEFAULT_MARGIN_PCT
 end
 
 -- The bands of a class ("armour" | "weapon"): { { lo, hi, classID } } in the guide's order.
@@ -437,15 +437,15 @@ function D.Volatile(o)
 	return o.worst <= 0 or o.best >= o.worst * D.VOLATILE_SPREAD
 end
 
--- The most to pay for the item: the average after the cut less the margin; nil when nothing is left.
-function D.MaxBuy(avg, margin)
-	local v = math.floor(avg - margin)
+-- The most to pay for the item: the average after the cut less pct percent of it; nil when nothing is left.
+function D.MaxBuy(avg, pct)
+	local v = math.floor(avg * (100 - pct) / 100)
 	return v > 0 and v or nil
 end
 
 -- One band's row: { lo, hi, normal = source, value = outcomes | nil, missing, salvager = source | nil,
--- salvagerValue, maxBuy, volatile, few }. unit as in Outcomes.
-function D.BandRow(band, env, unit, margin)
+-- salvagerValue, maxBuy, volatile, few }. unit as in Outcomes; pct = the margin in percent.
+function D.BandRow(band, env, unit, pct)
 	local row = { lo = band.lo, hi = band.hi, classID = band.classID }
 	row.normal = D.BandSource(band, env, "normal")
 	if row.normal then
@@ -454,7 +454,7 @@ function D.BandRow(band, env, unit, margin)
 			row.missing = o.missing
 		else
 			row.value = o
-			row.maxBuy = D.MaxBuy(o.avg, margin)
+			row.maxBuy = D.MaxBuy(o.avg, pct)
 			row.volatile = D.Volatile(o) or row.normal.few
 		end
 	end

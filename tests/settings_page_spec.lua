@@ -220,6 +220,17 @@ it("Settings › Fishing: session gap and own catches count from", function()
 	r.holder.up.scripts.OnClick(r.holder.up); eq(ns.db.settings.fishingOwnMin, 6)
 end)
 
+it("Settings › Disenchant margin: steps through the percentages, shown as %", function()
+	local ns, stub, M = Load()
+	M.Open("settings")
+	local r = Group(M, "disenchant")("margin").holder
+	eq(r.value.text, "15%")
+	r.up.scripts.OnClick(r.up); eq(ns.db.settings.disenchantMarginPct, 20)
+	r.down.scripts.OnClick(r.down); r.down.scripts.OnClick(r.down); eq(ns.db.settings.disenchantMarginPct, 10)
+	for _ = 1, 4 do r.down.scripts.OnClick(r.down) end
+	eq(ns.db.settings.disenchantMarginPct, 0); eq(r.value.text, "0%")
+end)
+
 it("Settings › AH rule: percent and copper steps, the example, Defaults (the old AH rule panel)", function()
 	local ns, stub, M = Load()
 	M.Open("settings")
