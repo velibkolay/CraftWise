@@ -228,7 +228,7 @@ local function OnMinimapEnter()
 	Mini.Scan()
 	Fade(true)
 	elapsed = 0
-	driver:SetScript("OnUpdate", OnUpdate)
+	driver:SetScript("OnUpdate", ns.Timed("MinimapStyle: reveal poll", OnUpdate))
 end
 
 function Mini.ApplyButtons()

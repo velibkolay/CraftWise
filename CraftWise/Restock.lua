@@ -186,9 +186,9 @@ function R.Start()
 	if ticker or not (C_Timer and C_Timer.NewTicker) then
 		return
 	end
-	ticker = C_Timer.NewTicker(R.CHECK_SECONDS, function()
+	ticker = C_Timer.NewTicker(R.CHECK_SECONDS, ns.Timed("Restock: check", function()
 		R.Check()
-	end)
+	end))
 end
 
 ns.On("PLAYER_ENTERING_WORLD", function()

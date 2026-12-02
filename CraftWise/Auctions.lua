@@ -1648,7 +1648,7 @@ function W.Sync()
 	local want = W.Enabled() and ns.Market and ns.Market.CurrentHouse() ~= nil
 	if want and not run.ticker and C_Timer and C_Timer.NewTicker then
 		run.nextAt = GetTime() + W.FIRST_CHECK
-		run.ticker = C_Timer.NewTicker(1, W.Tick)
+		run.ticker = C_Timer.NewTicker(1, ns.Timed("Auctions: watch tick", function() W.Tick() end))
 	elseif not want and run.ticker then
 		run.ticker:Cancel()
 		run.ticker = nil

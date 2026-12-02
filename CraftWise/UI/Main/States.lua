@@ -229,7 +229,7 @@ end
 -- Starts the stepping again (the window calls it on every refresh); it stops by itself when no bar shows.
 function M.WakeSkeletons()
 	if next(skeletons) then
-		ticker:SetScript("OnUpdate", Tick)
+		ticker:SetScript("OnUpdate", ns.Timed("States: skeleton step", Tick))
 	end
 end
 

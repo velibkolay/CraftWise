@@ -559,13 +559,13 @@ function P.Tools(slot)
 	t:SetText(L["Key binding: Toggle CraftWise farm tracker"])
 	local ticker = CreateFrame("Frame", nil, slot)
 	local elapsed = 0
-	ticker:SetScript("OnUpdate", function(_, dt)
+	ticker:SetScript("OnUpdate", ns.Timed("Farm page: tick", function(_, dt)
 		elapsed = elapsed + (dt or 0)
 		if elapsed >= 1 then
 			elapsed = 0
 			P.Tick()
 		end
-	end)
+	end))
 	slot.ticker = ticker
 end
 

@@ -509,12 +509,29 @@ function P.Tools(slot)
 	slot.note:SetWordWrap(false)
 	slot.note:SetPoint("RIGHT", slot, "RIGHT", 0, 0)
 	slot.note:SetPoint("LEFT", slot.every, "RIGHT", 10, 0)
-	-- The countdown moves on its own while the page shows (a page refresh is not needed for it).
-	slot.tick = C_Timer and C_Timer.NewTicker and C_Timer.NewTicker(1, function()
+	-- The countdown moves on its own while the page shows (a page refresh is not needed for it). The ticker runs
+	-- only while the slot is shown (#459): started on show, cancelled on hide.
+	local function Update()
 		if slot:IsVisible() then
 			P.UpdateWatch(slot)
 		end
-	end)
+	end
+	local function Start()
+		if not slot.tick and C_Timer and C_Timer.NewTicker then
+			slot.tick = C_Timer.NewTicker(1, ns.Timed("Auctions page: watch countdown", Update))
+		end
+	end
+	local function Stop()
+		if slot.tick then
+			slot.tick:Cancel()
+			slot.tick = nil
+		end
+	end
+	slot:HookScript("OnShow", Start)
+	slot:HookScript("OnHide", Stop)
+	if slot:IsVisible() then
+		Start()
+	end
 end
 
 function P.UpdateWatch(slot)
