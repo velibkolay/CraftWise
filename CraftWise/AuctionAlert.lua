@@ -161,6 +161,7 @@ function Alert.CardPut(info)
 	end
 	c.name, c.icon, c.price, c.mine, c.quality = info.name, info.icon, info.price, info.mine, info.quality
 	c.theirs, c.yours = Alert.PlainPair(info.price, info.mine)
+	c.matched = info.price >= info.mine -- a new tie, not an undercut (#455)
 	Alert.CardsDraw()
 	return c
 end
@@ -174,6 +175,7 @@ function Alert.CardUpdate(itemID, price, mine)
 	c.price = price
 	c.mine = mine or c.mine -- my own lowest price can change when a row of mine shows up (#449)
 	c.theirs, c.yours = Alert.PlainPair(price, c.mine)
+	c.matched = price >= c.mine
 	Alert.CardsDraw()
 	return true
 end
@@ -311,8 +313,10 @@ local function BuildCard(i)
 		end
 	end)
 	card:SetScript("OnEnter", function(self)
-		Style.ShowTip(self, (ns.L["Undercut: %s"]):format(self.itemName or "?"),
-			(ns.L["Somebody lists at %s; yours is %s."]):format(self.theirs or "?", self.yours or "?"),
+		local matched = self.matched
+		Style.ShowTip(self, ((matched and ns.L["Matched: %s"] or ns.L["Undercut: %s"])):format(self.itemName or "?"),
+			matched and (ns.L["Somebody listed at your price, %s, after you posted."]):format(self.yours or "?")
+				or (ns.L["Somebody lists at %s; yours is %s."]):format(self.theirs or "?", self.yours or "?"),
 			ns.L["Left-click opens Sell › Auctions. Right-click or × closes."])
 	end)
 	card:SetScript("OnLeave", function(self)
@@ -333,12 +337,16 @@ function Alert.CardsDraw()
 	for i = 1, n do
 		local c = Alert.cards[i]
 		local f = frames[i] or BuildCard(i)
-		f.itemID, f.itemName, f.theirs, f.yours = c.itemID, c.name, c.theirs, c.yours
+		f.itemID, f.itemName, f.theirs, f.yours, f.matched = c.itemID, c.name, c.theirs, c.yours, c.matched
 		-- The name alone, in its quality colour ("Undercut:" is in the tooltip and the chat line); the competitor's price in danger red.
 		f.name:SetText(c.name or "?")
 		local q = c.quality and ns.Style.QualityColor and ns.Style.QualityColor(c.quality) or ns.Style.C.text
 		f.name:SetTextColor(q[1], q[2], q[3], 1)
-		f.detail:SetText(ns.Style.Hex("danger") .. c.theirs .. "|r" .. (L[", yours %s"]):format(c.yours))
+		if c.matched then
+			f.detail:SetText(ns.Style.Hex("danger") .. (L["Matched at your %s"]):format(c.yours) .. "|r")
+		else
+			f.detail:SetText(ns.Style.Hex("danger") .. c.theirs .. "|r" .. (L[", yours %s"]):format(c.yours))
+		end
 		if c.icon then
 			f.icon:SetTexture(c.icon)
 		end
@@ -420,7 +428,11 @@ function Alert.OnUndercut(info)
 	if FlashClientIcon then
 		FlashClientIcon()
 	end
-	ns.Print((L["Undercut: %s %s (yours %s)"]):format(name, theirs, mine))
+	if info.price >= info.mine then
+		ns.Print((L["Matched: %s at your %s"]):format(name, mine))
+	else
+		ns.Print((L["Undercut: %s %s (yours %s)"]):format(name, theirs, mine))
+	end
 	return card
 end
 

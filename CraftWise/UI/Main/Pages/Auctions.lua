@@ -146,7 +146,7 @@ function P.Rows(list, now)
 			end
 			local statusText, statusColor = st.text, st.color
 			if cut then
-				statusText = (L["Undercut %s"]):format(ns.AuctionAlert.Plain(cut.price))
+				statusText = (cut.price >= cut.mine and L["Matched"] or (L["Undercut %s"]):format(ns.AuctionAlert.Plain(cut.price)))
 				statusColor = "danger"
 			end
 			rows[#rows + 1] = {
@@ -304,7 +304,9 @@ P.columns = {
 	{ key = "qty", label = L["Qty"], width = 40, align = "RIGHT", font = "Figure", color = function() return "text2" end },
 	{ key = "statusText", label = L["Status"], width = 130, font = "Small", color = function(r) return r.statusColor end,
 		tip = function(r)
-			if r.undercut then
+			if r.undercut and r.undercutMine and r.undercut >= r.undercutMine then
+				return { L["Matched"], (L["Somebody listed at your price, %s, after you posted."]):format((ns.AuctionAlert.PlainPair(r.undercutMine, r.undercutMine))) }
+			elseif r.undercut then
 				return { L["Undercut"], (L["Somebody lists at %s; yours is %s. Re-post to get the priority back."]):format(ns.AuctionAlert.PlainPair(r.undercut, r.undercutMine)) }
 			elseif r.uncertain then
 				return { L["Uncertain"], (L["Matched by name among %d auctions of this item."]):format(r.uncertain) }

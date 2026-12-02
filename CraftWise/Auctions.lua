@@ -1386,7 +1386,7 @@ W.MIN_INTERVAL, W.MAX_INTERVAL, W.DEFAULT_INTERVAL = 10, 120, 45
 W.FIRST_CHECK = 5 -- seconds after the window opens (or the toggle goes on) before the first round
 W.POST_GRACE = 10 -- seconds after the player starts a post in which no round starts
 
-local run = { undercut = {}, state = {}, mine = {}, running = false, nextAt = nil, ticker = nil, missed = 0, done = 0 }
+local run = { undercut = {}, state = {}, base = {}, mine = {}, running = false, nextAt = nil, ticker = nil, missed = 0, done = 0 }
 W.run = run
 
 local function Cfg()
@@ -1406,9 +1406,10 @@ function W.SoundEnabled()
 	return Cfg().undercutSound ~= false
 end
 
--- The cheapest unit price of somebody else at or below `mine`, nil when there is none. rows: { unit, qty, own, numOwn }
+-- The cheapest unit price of somebody else below `mine`, nil when there is none. rows: { unit, qty, own, numOwn, id }
 -- as the client lists them. A row that holds an auction of mine counts only the units that are not mine; when the
--- client does not say how many are mine the row is left out (no alert on a guess). A tie is an undercut.
+-- client does not say how many are mine the row is left out (no alert on a guess). A lower price always counts; a tie
+-- is judged by W.Tie (#455).
 function W.Competitor(rows, mine)
 	local best
 	for _, r in ipairs(rows or {}) do
@@ -1416,11 +1417,53 @@ function W.Competitor(rows, mine)
 		if r.own then
 			others = r.numOwn and (others - r.numOwn) or 0
 		end
-		if others > 0 and r.unit and r.unit > 0 and r.unit <= mine and (not best or r.unit < best) then
+		if others > 0 and r.unit and r.unit > 0 and r.unit < mine and (not best or r.unit < best) then
 			best = r.unit
 		end
 	end
 	return best
+end
+
+-- What others have at exactly my price (#455): { qty = units, ids = { [auctionID] = true } }, counted like Competitor.
+function W.Tie(rows, mine)
+	local tie = { qty = 0, ids = {} }
+	for _, r in ipairs(rows or {}) do
+		local others = r.qty or 1
+		if r.own then
+			others = r.numOwn and (others - r.numOwn) or 0
+		end
+		if others > 0 and r.unit == mine then
+			tie.qty = tie.qty + others
+			if r.id then
+				tie.ids[r.id] = true
+			end
+		end
+	end
+	return tie
+end
+
+-- Is the tie new since my post (#455)? base = what was at my price when the watch first saw this listing of mine
+-- ({ mine, postedT, qty, ids }) or nil. Returns whether the tie is new and the baseline to keep. The baseline starts
+-- at the first sight of my listing and starts over when my price or my newest post changes (a re-post). A tie that was
+-- already there is not an undercut: I matched it. New = an auctionID that was not there (items), or more units than
+-- before (commodities, which have no stable IDs). The baseline only ever shrinks, so a seller who leaves and another
+-- who arrives are seen.
+function W.TieIsNew(base, tie, mine, postedT, isCommodity)
+	if not base or base.mine ~= mine or base.postedT ~= postedT then
+		return false, { mine = mine, postedT = postedT, qty = tie.qty, ids = tie.ids }
+	end
+	local new = false
+	if isCommodity then
+		new = tie.qty > base.qty
+	else
+		for id in pairs(tie.ids) do
+			if not base.ids[id] then
+				new = true
+				break
+			end
+		end
+	end
+	return new, { mine = mine, postedT = postedT, qty = math.min(base.qty, tie.qty), ids = base.ids }
 end
 
 -- My price for the comparison: the lowest of what the records say and the rows the search marks as mine (#449). A row
@@ -1479,7 +1522,7 @@ function W.Read(itemID, isCommodity)
 		for i = 1, AH.GetNumCommoditySearchResults(itemID) or 0 do
 			local info = AH.GetCommoditySearchResultInfo(itemID, i)
 			if info and info.unitPrice and info.quantity and info.quantity > 0 then
-				rows[#rows + 1] = { unit = info.unitPrice, qty = info.quantity, own = info.containsOwnerItem or false, numOwn = info.numOwnerItems }
+				rows[#rows + 1] = { unit = info.unitPrice, qty = info.quantity, own = info.containsOwnerItem or false, numOwn = info.numOwnerItems, id = info.auctionID }
 			end
 		end
 	else
@@ -1487,7 +1530,7 @@ function W.Read(itemID, isCommodity)
 		for i = 1, AH.GetNumItemSearchResults(key) or 0 do
 			local info = AH.GetItemSearchResultInfo(key, i)
 			if info and info.buyoutAmount and info.buyoutAmount > 0 then
-				rows[#rows + 1] = { unit = info.buyoutAmount, qty = info.quantity or 1, own = info.containsOwnerItem or false, numOwn = info.numOwnerItems }
+				rows[#rows + 1] = { unit = info.buyoutAmount, qty = info.quantity or 1, own = info.containsOwnerItem or false, numOwn = info.numOwnerItems, id = info.auctionID }
 			end
 		end
 	end
@@ -1534,6 +1577,11 @@ function W.OnAnswer(itemID, isCommodity)
 	local rows = W.Read(itemID, isCommodity)
 	local mine = W.MyPrice(rows, info.mine)
 	local competitor = W.Competitor(rows, mine)
+	local tieNew, base = W.TieIsNew(run.base[itemID], W.Tie(rows, mine), mine, info.postedT, isCommodity)
+	run.base[itemID] = base
+	if not competitor and tieNew then
+		competitor = mine -- a listing at my price that came after my post (#455)
+	end
 	local state, alert = W.Judge(run.state[itemID], competitor, mine, info.postedT)
 	if not competitor then
 		Card().CardDrop(itemID) -- the undercut is gone: re-posted, cancelled or sold out (#432)
@@ -1567,7 +1615,7 @@ function W.StartRound(manual)
 	local ids, mine = W.Items(ns.Market.CurrentHouse())
 	for itemID in pairs(run.undercut) do
 		if not mine[itemID] then -- no longer listed here: nothing to be undercut (#432)
-			run.undercut[itemID], run.state[itemID] = nil, nil
+			run.undercut[itemID], run.state[itemID], run.base[itemID] = nil, nil, nil
 			Card().CardDrop(itemID)
 		end
 	end
@@ -1610,7 +1658,7 @@ function W.Sync()
 		end
 	end
 	if not W.Enabled() then
-		run.undercut, run.state = {}, {}
+		run.undercut, run.state, run.base = {}, {}, {}
 		Card().CardsClear()
 	end
 	WatchChanged()
@@ -1682,7 +1730,7 @@ end
 
 ns.On("AUCTION_HOUSE_SHOW", W.Sync)
 ns.On("AUCTION_HOUSE_CLOSED", function()
-	run.running, run.undercut, run.state, run.nextAt = false, {}, {}, nil
+	run.running, run.undercut, run.state, run.base, run.nextAt = false, {}, {}, {}, nil
 	W.Sync()
 end)
 ns.Listen("DB_READY", W.Sync)

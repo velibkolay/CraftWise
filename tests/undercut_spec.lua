@@ -29,7 +29,8 @@ local function Load()
 	local realPut = ns.AuctionAlert.CardPut
 	ns.AuctionAlert.CardPut = function(info)
 		local c = realPut(info)
-		ah.shown[#ah.shown + 1] = { text = "Undercut: " .. info.name, detail = c.theirs .. ", yours " .. c.yours, itemID = info.itemID }
+		ah.shown[#ah.shown + 1] = { text = (c.matched and "Matched: " or "Undercut: ") .. info.name, itemID = info.itemID,
+			detail = c.matched and ("Matched at your " .. c.yours) or (c.theirs .. ", yours " .. c.yours) }
 		return c
 	end
 	local float = 0
@@ -83,15 +84,39 @@ end
 
 ------------------------------------------------------------------------------------------ the decision
 
-it("Competitor: a tie and a lower price count; a higher one, nothing and my own row do not", function()
+it("Competitor: only a lower price counts; a tie, a higher one, nothing and my own row do not", function()
 	local W = (LoadAddon()).Auctions.Watch
-	eq(W.Competitor({ { unit = 1999, qty = 3 } }, 1999), 1999, "a tie is an undercut")
+	eq(W.Competitor({ { unit = 1999, qty = 3 } }, 1999), nil, "a tie is judged by Tie (#455)")
 	eq(W.Competitor({ { unit = 1998, qty = 1 }, { unit = 1999, qty = 5 } }, 1999), 1998)
 	eq(W.Competitor({ { unit = 2000, qty = 4 } }, 1999), nil, "dearer than mine")
 	eq(W.Competitor({}, 1999), nil)
 	eq(W.Competitor({ { unit = 1990, qty = 20, own = true } }, 1999), nil, "my own listing, however cheap")
-	eq(W.Competitor({ { unit = 1999, qty = 20, own = true, numOwn = 20 } }, 1999), nil, "all of the row is mine")
-	eq(W.Competitor({ { unit = 1999, qty = 25, own = true, numOwn = 20 } }, 1999), 1999, "5 of the row are somebody else's")
+	eq(W.Competitor({ { unit = 1990, qty = 20, own = true, numOwn = 20 } }, 1999), nil, "all of the row is mine")
+	eq(W.Competitor({ { unit = 1990, qty = 25, own = true, numOwn = 20 } }, 1999), 1990, "5 of the row are somebody else's")
+end)
+
+it("Tie (#455): the others' units and auctionIDs at exactly my price, my own units left out", function()
+	local W = (LoadAddon()).Auctions.Watch
+	local t = W.Tie({ { unit = 1999, qty = 3, id = 7 }, { unit = 1999, qty = 25, own = true, numOwn = 20, id = 8 },
+		{ unit = 1999, qty = 9, own = true, id = 9 }, { unit = 1998, qty = 2, id = 10 }, { unit = 2000, qty = 2, id = 11 } }, 1999)
+	eq(t.qty, 8); eq(t.ids[7], true); eq(t.ids[8], true); eq(t.ids[9], nil, "a row of mine with no count is left out"); eq(t.ids[10], nil)
+end)
+
+it("TieIsNew (#455): the first sight is the baseline; only a new auctionID or more units is new; a re-post starts over", function()
+	local W = (LoadAddon()).Auctions.Watch
+	local tie = function(qty, ...) local ids = {}; for _, id in ipairs({ ... }) do ids[id] = true end; return { qty = qty, ids = ids } end
+	local new, base = W.TieIsNew(nil, tie(3, 1, 2), 1999, 100, false)
+	eq(new, false, "already there when the watch first saw my listing")
+	new, base = W.TieIsNew(base, tie(3, 1, 2), 1999, 100, false); eq(new, false)
+	new, base = W.TieIsNew(base, tie(4, 1, 2, 5), 1999, 100, false); eq(new, true, "a new auctionID")
+	new, base = W.TieIsNew(base, tie(4, 1, 2, 5), 1999, 100, false); eq(new, true, "and it stays new while it is there")
+	new, base = W.TieIsNew(base, tie(3, 1, 2), 1999, 200, false); eq(new, false, "a re-post resets the baseline")
+	new, base = W.TieIsNew(base, tie(3, 1, 2), 1980, 200, false); eq(new, false, "so does a price change")
+	-- commodities: units
+	new, base = W.TieIsNew(nil, tie(10), 1999, 100, true); eq(new, false)
+	new, base = W.TieIsNew(base, tie(10), 1999, 100, true); eq(new, false)
+	new, base = W.TieIsNew(base, tie(4), 1999, 100, true); eq(new, false, "units went down")
+	new, base = W.TieIsNew(base, tie(10), 1999, 100, true); eq(new, true, "one seller left, another came: more than the lowest seen")
 end)
 
 it("Judge: one alert per new undercut, again when it gets cheaper or after a re-post, never for a better price", function()
@@ -127,19 +152,19 @@ it("round: only active listings of this house are searched, each item once, own 
 	ah.restore()
 end)
 
-it("round: a tie alerts once with the line, the sound on Master, the taskbar flash and a chat line", function()
+it("round: an undercut alerts once with the line, the sound on Master, the taskbar flash and a chat line", function()
 	local ns, stub, ah = Load()
 	Post(stub, RACK, 5, 1999)
 	ns.Auctions.Watch.SetEnabled(true)
-	RackRows(stub, { { 1999, 3 } })
+	RackRows(stub, { { 1998, 3 } })
 	local function answer(id) stub.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", id) end
 	Round(stub, ah, answer)
 	eq(#ah.shown, 1); eq(ah.shown[1].text, "Undercut: Tanning Rack"); eq(ah.shown[1].copper, nil, "no figure that reads as a profit")
-	eq(ah.shown[1].detail, "19s 99c, yours 19s 99c"); eq(ah.shown[1].itemID, RACK)
+	eq(ah.shown[1].detail, "19s 98c, yours 19s 99c"); eq(ah.shown[1].itemID, RACK)
 	eq(#ah.sounds, 1); eq(ah.sounds[1].id, 4321); eq(ah.sounds[1].channel, "Master")
 	eq(ah.flashes, 1)
 	assert(ah.chat[#ah.chat]:find("Undercut: Tanning Rack", 1, true), tostring(ah.chat[#ah.chat]))
-	eq(ns.Auctions.Watch.Undercut(RACK).price, 1999)
+	eq(ns.Auctions.Watch.Undercut(RACK).price, 1998)
 	-- the next rounds with the same undercut stay silent
 	Round(stub, ah, answer); Round(stub, ah, answer)
 	eq(#ah.shown, 1); eq(#ah.sounds, 1); eq(ah.flashes, 1)
@@ -172,7 +197,7 @@ it("round: a re-post alerts again while the competitor stays ahead", function()
 	local ns, stub, ah = Load()
 	Post(stub, RACK, 5, 1999)
 	ns.Auctions.Watch.SetEnabled(true)
-	RackRows(stub, { { 1999, 3 } })
+	RackRows(stub, { { 1998, 3 } })
 	local function answer(id) stub.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", id) end
 	Round(stub, ah, answer)
 	eq(#ah.shown, 1)
@@ -180,7 +205,7 @@ it("round: a re-post alerts again while the competitor stays ahead", function()
 	stub.now = stub.now + 60
 	Post(stub, RACK, 5, 1999) -- the player posts again
 	Round(stub, ah, answer)
-	eq(#ah.shown, 2, "after a re-post the same tie is a new undercut")
+	eq(#ah.shown, 2, "after a re-post the same undercut alerts again")
 	ah.restore()
 end)
 
@@ -195,16 +220,66 @@ it("round (#449): I undercut myself with a post the records lack: no alert", fun
 	ah.restore()
 end)
 
-it("round (#449): my new low price ties another seller: alert, and yours is the new price", function()
+it("round (#449, #455): my new low price ties another seller that was there: no alert; a newer seller there is a match", function()
 	local ns, stub, ah = Load()
 	Post(stub, RACK, 5, 2046)
 	ns.Auctions.Watch.SetEnabled(true)
 	RackRows(stub, { { 1998, 32, own = true, numOwn = 32 }, { 1998, 34 }, { 2046, 5, own = true, numOwn = 5 } })
 	local function answer(id) stub.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", id) end
 	Round(stub, ah, answer)
-	eq(#ah.shown, 1); eq(ah.shown[1].detail, "19s 98c, yours 19s 98c")
+	eq(#ah.shown, 0, "I matched what was there"); eq(ns.Auctions.Watch.Undercut(RACK), nil); eq(#ah.chat, 0)
+	RackRows(stub, { { 1998, 32, own = true, numOwn = 32 }, { 1998, 40 }, { 2046, 5, own = true, numOwn = 5 } })
+	Round(stub, ah, answer)
+	eq(#ah.shown, 1, "6 more units at my price"); eq(ah.shown[1].detail, "Matched at your 19s 98c")
 	eq(ns.Auctions.Watch.Undercut(RACK).mine, 1998)
-	assert(ah.chat[#ah.chat]:find("yours 19s 98c", 1, true), tostring(ah.chat[#ah.chat]))
+	eq(ah.chat[#ah.chat], "Matched: Tanning Rack at your 19s 98c")
+	Round(stub, ah, answer)
+	eq(#ah.shown, 1, "once")
+	ah.restore()
+end)
+
+it("round (#455): a tie that was there at the post gives no alert; a new one alerts as matched (commodity)", function()
+	local ns, stub, ah = Load()
+	Post(stub, RACK, 5, 1999)
+	ns.Auctions.Watch.SetEnabled(true)
+	local function answer(id) stub.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", id) end
+	RackRows(stub, { { 1999, 3 }, { 1999, 5, own = true, numOwn = 5 } })
+	Round(stub, ah, answer); Round(stub, ah, answer)
+	eq(#ah.shown, 0, "the tie was there before"); eq(#ah.chat, 0); eq(ah.flashes, 0); eq(#ah.sounds, 0)
+	eq(ns.Auctions.Watch.Undercut(RACK), nil); eq(#ns.AuctionAlert.cards, 0)
+	RackRows(stub, { { 1999, 3 }, { 1999, 4 }, { 1999, 5, own = true, numOwn = 5 } }) -- a second seller there now
+	Round(stub, ah, answer)
+	eq(#ah.shown, 1); eq(ah.shown[1].detail, "Matched at your 19s 99c")
+	eq(ah.chat[#ah.chat], "Matched: Tanning Rack at your 19s 99c")
+	eq(ns.AuctionAlert.cards[1].matched, true)
+	eq(ns.Auctions.Watch.Undercut(RACK).price, 1999)
+	-- a lower price on top of it is an undercut with its own line
+	RackRows(stub, { { 1998, 2 }, { 1999, 3 }, { 1999, 4 }, { 1999, 5, own = true, numOwn = 5 } })
+	Round(stub, ah, answer)
+	eq(#ah.shown, 2); eq(ah.shown[2].detail, "19s 98c, yours 19s 99c")
+	assert(ah.chat[#ah.chat]:find("Undercut: Tanning Rack 19s 98c (yours 19s 99c)", 1, true), ah.chat[#ah.chat])
+	ah.restore()
+end)
+
+it("round (#455): items: a new auctionID at my price is a match, the old ones are not; a re-post resets the baseline", function()
+	local ns, stub, ah = Load()
+	Post(stub, SWORD, 1, 9000, true)
+	ns.Auctions.Watch.SetEnabled(true)
+	local function row(id, price, own) return { itemKey = { itemID = SWORD }, auctionID = id, quantity = 1, buyoutAmount = price,
+		containsOwnerItem = own or false, numOwnerItems = own and 1 or nil } end
+	local function answer(id) stub.Fire("ITEM_SEARCH_RESULTS_UPDATED", { itemID = id }) end
+	stub.itemSearch[SWORD] = { rows = { row(1, 9000), row(2, 9000, true), row(3, 9500) } }
+	Round(stub, ah, answer); Round(stub, ah, answer)
+	eq(#ah.shown, 0, "auction 1 was there before my post")
+	stub.itemSearch[SWORD] = { rows = { row(1, 9000), row(2, 9000, true), row(4, 9000), row(3, 9500) } }
+	Round(stub, ah, answer)
+	eq(#ah.shown, 1); eq(ah.shown[1].detail, "Matched at your 90s"); eq(ah.chat[#ah.chat], "Matched: Test Sword at your 90s")
+	-- I re-post: what is at my price now is the new baseline
+	stub.clock = stub.clock + 60; stub.now = stub.now + 60
+	Post(stub, SWORD, 1, 9000, true)
+	stub.itemSearch[SWORD] = { rows = { row(1, 9000), row(4, 9000), row(2, 9000, true), row(5, 9000, true), row(3, 9500) } }
+	Round(stub, ah, answer)
+	eq(#ah.shown, 1, "the match is part of the new baseline")
 	ah.restore()
 end)
 
@@ -296,7 +371,7 @@ end)
 it("key: 'check my auctions now' runs one round at once, even with the timer off, and never twice for one press", function()
 	local ns, stub, ah = Load()
 	Post(stub, RACK, 5, 1999)
-	RackRows(stub, { { 1999, 3 } })
+	RackRows(stub, { { 1998, 3 } })
 	eq(_G.BINDING_NAME_CRAFTWISE_AH_CHECK, "AH: check my auctions now")
 	eq(CraftWise_AHCheckKey("down"), true); eq(#ah.searches, 1)
 	eq(CraftWise_AHCheckKey("down"), false, "held")
@@ -349,16 +424,16 @@ it("page: the listed rows at or above the competitor's price say so, with his pr
 	stub.itemSearch[SWORD] = { rows = {} }
 	Round(stub, ah, answer)
 	eq(W.Undercut(RACK), nil, "1600 is above my lowest price 1500: my priority holds")
-	RackRows(stub, { { 1500, 3 } })
+	RackRows(stub, { { 1400, 3 } })
 	Round(stub, ah, answer)
-	eq(W.Undercut(RACK).price, 1500); eq(W.Undercut(RACK).mine, 1500)
+	eq(W.Undercut(RACK).price, 1400); eq(W.Undercut(RACK).mine, 1500)
 	local P = M.Page("auctions").P
 	local rows = P.Rows(ns.Auctions.List(), stub.clock)
 	local marked, plain = 0, 0
 	for _, r in ipairs(rows) do
 		if r.itemID == RACK then
-			eq(r.undercut, 1500); eq(r.statusColor, "danger")
-			eq(r.statusText, "Undercut 15s")
+			eq(r.undercut, 1400); eq(r.statusColor, "danger")
+			eq(r.statusText, "Undercut 14s")
 			marked = marked + 1
 		else
 			eq(r.undercut, nil); eq(r.statusText, "Listed"); plain = plain + 1
@@ -438,16 +513,16 @@ it("cards: the watch drops a card when the undercut is gone, when the item is no
 	Post(stub, RACK, 5, 1999)
 	ns.Auctions.Watch.SetEnabled(true)
 	local function answer(id) stub.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", id) end
-	RackRows(stub, { { 1999, 3 } })
+	RackRows(stub, { { 1998, 3 } })
 	Round(stub, ah, answer)
 	eq(#A.cards, 1)
-	RackRows(stub, { { 1999, 3 } }); stub.commodity[RACK].rows[1].unitPrice = 1995 -- cheaper but not a new alert? it is: alert
+	RackRows(stub, { { 1995, 3 } }) -- cheaper still
 	Round(stub, ah, answer)
 	eq(#A.cards, 1); eq(A.cards[1].price, 1995)
 	RackRows(stub, { { 2500, 3 } })
 	Round(stub, ah, answer)
 	eq(#A.cards, 0, "the competitor is gone")
-	RackRows(stub, { { 1999, 3 } })
+	RackRows(stub, { { 1998, 3 } })
 	Round(stub, ah, answer)
 	eq(#A.cards, 1)
 	-- the player cancelled the listing: the next round has nothing of that item to watch
