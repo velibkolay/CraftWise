@@ -74,7 +74,7 @@ function List:Click(rowFrame, mouse)
 		return "menu"
 	end
 	if mouse == "LeftButton" then
-		if self.page.Open then
+		if self.page.Open and not data.group then -- a group header row never opens (Make › Plan)
 			self:Toggle(data)
 			return "toggle"
 		elseif self.page.OnClick then

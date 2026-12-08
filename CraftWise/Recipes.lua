@@ -1006,12 +1006,13 @@ end)
 -- view: the window view asking ("profit" | "learn" | "level"); it picks the reagent cost basis (#47).
 -- only: optional set { [recipeID] = true }; when given, just those recipes get a row (the Basket needs a few
 -- rows of a profession that has hundreds, and building every row is what costs).
-function ns.BuildRows(professionID, includeUnlearned, view, only)
+-- prices: optional price functions in place of the view's (the Skill plan's bulk prices, #25).
+function ns.BuildRows(professionID, includeUnlearned, view, only, prices)
 	local prof = ns.charDB and ns.charDB.professions[professionID]
 	if not prof then
 		return {}
 	end
-	local prices = ns.ReagentPrices(view or "profit")
+	prices = prices or ns.ReagentPrices(view or "profit")
 	local rows = {}
 	for recipeID, recipe in pairs(prof.recipes) do
 		if (recipe.learned or includeUnlearned) and (not only or only[recipeID]) and ns.RecipeBelongs(professionID, recipeID) then

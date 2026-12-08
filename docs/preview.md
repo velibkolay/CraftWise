@@ -18,6 +18,7 @@ everywhere). First time: `pip install lupa pillow`. You also need Chrome or Edge
 | --- | --- |
 | `make` | Make › Craft, the profit list of the sample profession |
 | `level` | Make › Level up |
+| `plan`, `plan-open` | Make › Plan, the skill plan to 175 (sample prices on the AH); `plan-open` opens the first step that needs a learn |
 | `bags` | Sell › Bags |
 | `auctions` | Sell › Auctions (sold, listed, returning) |
 | `settings` | Settings (the gear) |
