@@ -8,6 +8,14 @@
 -- Forever trainer UI (Mainline/Blizzard_TrainerUI.lua) calls none and the API docs list none.
 local _, ns = ...
 
+-- A plain string from the client, nil when empty or secret.
+local function Text(v)
+	if type(v) ~= "string" or v == "" or (issecretvalue and issecretvalue(v)) then
+		return nil
+	end
+	return v
+end
+
 -- Recipe IDs by exact name, across every cached profession. Ambiguous names map to false.
 local function NameIndex()
 	local index = {}
@@ -99,6 +107,7 @@ function ns.RecordTrainer(event)
 		return 0
 	end
 	local now = time and time() or nil
+	local trainerName, trainerZone = Text(UnitName and UnitName("npc")), Text(GetRealZoneText and GetRealZoneText())
 	for index = 1, count do
 		local name, kind, icon = GetTrainerServiceInfo(index)
 		if name and kind ~= "header" then
@@ -135,6 +144,8 @@ function ns.RecordTrainer(event)
 				end
 				rec.name = name
 				rec.icon = icon
+				-- Who teaches it and where (#25, the Skill plan's trainer trips): the trainer open now.
+				rec.npc, rec.zone = trainerName or (old and old.npc), trainerZone or (old and old.zone)
 				rec.skill = type(skillName) == "string" and skillName or nil
 				rec.line = ns.RecipeSkillLine(recipeID) or skillLine
 				ns.db.trainer[recipeID] = rec

@@ -800,8 +800,10 @@ function Layer.TextLayout(r, unbounded)
 					elseif seg.kind == "word" then
 						local t = seg.text
 						while #t > 0 and used + Measure(font, size, t) > room do
-							t = t:sub(1, #t - 1)
-							while #t > 0 and t:byte(#t) >= 128 and t:byte(#t) < 192 do t = t:sub(1, #t - 1) end
+							-- drop the last whole UTF-8 character (a "·" is two bytes: cutting one leaves invalid text)
+							local cut = #t
+							while cut > 1 and t:byte(cut) >= 128 and t:byte(cut) < 192 do cut = cut - 1 end
+							t = t:sub(1, cut - 1)
 						end
 						if #t > 0 then
 							kept[#kept + 1] = { kind = "word", text = t, color = seg.color, w = Measure(font, size, t) }

@@ -177,4 +177,53 @@ Screens["settings-disenchant"] = { help = "Settings > Disenchant (the margin ste
 Screens["disenchant-docked"] = { help = "Sell > Disenchant in the docked layout (dockLeft)",
 	run = function(ctx) disenchant(ctx, "armour", "dockLeft") end }
 
+-- Make > Plan (#25): the skill plan of the sample profession from its skill to --target (default 175), learnable
+-- recipes on. Every reagent and product of the profession gets an AH price by the sample's rule (vendor price, else
+-- its sell price times a hashed 3 to 12), so recipes the character does not know can be planned too; one recipe is
+-- skipped and the reputation/Favor ones stay blocked, so "Not in the plan" shows.
+local function plan(ctx, openFirst)
+	local ns, stub = ctx.ns, ctx.stub
+	local prof = ctx.fixture.profession or 165
+	local line = ns.SkillLineOf(prof)
+	local function hash(id) return ((id * 2654435761) % 4294967296) / 4294967296 end
+	local function price(id)
+		if ns.VendorPrices and ns.VendorPrices[id] then return ns.VendorPrices[id] end
+		return math.max(20, math.floor(math.max(ns.ItemSellPrices[id] or 0, 5) * (3 + 9 * hash(id))))
+	end
+	local names = ctx.itemNames or {}
+	for id, r in pairs(ns.RecipeData) do
+		if r.skillLine == line and r.reagents then
+			for _, rg in ipairs(r.reagents) do
+				stub.ah[rg.itemID] = stub.ah[rg.itemID] or price(rg.itemID)
+				stub.items[rg.itemID] = stub.items[rg.itemID] or { name = names[tostring(rg.itemID)], sellPrice = ns.ItemSellPrices[rg.itemID] }
+			end
+			local o = r.output and r.output.itemID
+			if o then
+				stub.items[o] = stub.items[o] or { name = names[tostring(o)], sellPrice = ns.ItemSellPrices[o], quality = 2 }
+				stub.ah[o] = stub.ah[o] or math.floor(price(o) * 1.4)
+			end
+		end
+	end
+	local o = ns.SkillPlan.Options(prof)
+	o.target = tonumber(ctx.opts.target) or 175
+	local M = open(ctx, "plan", function(M)
+		M.UI().profession = prof
+	end)
+	if openFirst then
+		local list = M.ListOf("plan")
+		for _, row in ipairs(list.rows or {}) do
+			if row.learn then
+				list:Toggle(row)
+				break
+			end
+		end
+	end
+	return M
+end
+
+Screens.plan = { help = "Make > Plan: the skill plan to --target (default 175), learnable recipes on",
+	run = function(ctx) plan(ctx) end }
+Screens["plan-open"] = { help = "Make > Plan with the first step that learns a recipe opened (where, sale, shopping)",
+	run = function(ctx) plan(ctx, true) end }
+
 return Screens
