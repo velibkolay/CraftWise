@@ -1576,7 +1576,7 @@ No TOC change; `/reload` is enough. Baseline before the change on the Mac alt cl
 
 ## Skill plan: Make › Plan (#25)
 No TOC change (the page lives in `UI/Main/Pages/LevelUp.lua`, the logic in `Leveling.lua`); `/reload` is enough.
-- [ ] Make has a "Plan" tab between Level up and Basket. Pick Tailoring on Kitchenchant: the hero says "Plan to N", your skill to the skill reached, steps and crafts, Mats / Learn fees / Sales bring and the Net they add up to (mats you have count at AH value; the Buy mats column is what you pay).
+- [ ] Make has a "Plan" tab between Level up and Basket. Pick Tailoring on Kitchenchant: the hero says "Plan to N", your skill to the skill reached, steps and crafts, Gold to spend (mats to buy plus learn fees), then Mats / Learn fees / Sales bring, signed, which add up to Net (mats you have count at AH value).
 - [ ] Plan to and Learn up to: type a number, Enter (or click away) applies it; Escape or a non-number puts the old value back. Both are kept per character and profession after `/reload`. A target above the skill cap shows "skill cap N: train the next rank" next to the list title.
 - [ ] Learnable off: only known recipes, no Learn first cells; the list note says "known recipes only". On: trainer and vendor recipes appear with "Learn first" on the step that first uses them, never twice.
 - [ ] Steps cover your skill to the target without gaps; a step never uses a recipe below its learn skill or once it is grey (compare Skill with the profession window's colour after training).
@@ -1584,4 +1584,4 @@ No TOC change (the page lives in `UI/Main/Pages/LevelUp.lua`, the logic in `Leve
 - [ ] Not in the plan: Mooncloth (cooldown), Runecloth Reagent Bag-like recipes (Durotar Supply and Logistics Friendly + Favor you lack), Alliance-only and drop-only patterns are listed with the reason, never planned. Skip this recipe moves a step there ("skipped by you"); Use it again brings it back.
 - [ ] Add N to basket on a known step puts N crafts in Make › Basket.
 - [ ] Prices: with TSM loaded, a craft counts as an AH sale for at most 1.5 days of region sales, the rest at the vendor (the opened step says which); without TSM every sale counts at the vendor. A reagent with one very cheap listing does not make the plan cheaper (bulk price = the higher of the quote and the TSM/typical median).
-- [ ] Docked layout: the plan's rows show the recipe, skill range and crafts, the net right; the list bar fits Plan to, Learn up to and Learnable (the UI preview cannot draw the docked layout yet).
+- [ ] Docked layout: the list bar shows "To", "Learn to" and Learnable without covering the title ("4 steps"); rows show the recipe, skill range, crafts and "buy ..." with the net right. Open a step: the learn and sale lines end in "..." inside the card, the shopping shows Item, Buy and Total only, all inside the card (the UI preview cannot draw the docked layout yet).

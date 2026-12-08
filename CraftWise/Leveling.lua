@@ -606,7 +606,7 @@ function Plan.Candidates(professionID, opts, env)
 				elseif r.cooldown and r.cooldown.kind == "spell" then
 					why = { kind = "cooldown", text = L["has a cooldown"] }
 				elseif not known and not required then
-					why = { kind = "skill", text = L["learn skill unknown"] }
+					why = { kind = "skill", text = L["learn level unknown"] }
 				elseif not known then
 					c.route, why = Plan.Route(id, env)
 				end

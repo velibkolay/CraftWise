@@ -321,7 +321,18 @@ M.PlanPage = PlanPage
 PlanPage.LINE = 15 -- a text line of the opened row
 PlanPage.SHOP_LINE = 16
 PlanPage.SHOP_COLUMNS = { item = 0, need = 250, have = 300, buy = 350, each = 410, total = 490 } -- right edges after item
-PlanPage.SHOP_WIDTH = 560
+PlanPage.SHOP_WIDTH = 560 -- narrower than this (docked): only Item, Buy and Total
+PlanPage.SHOP_NARROW = { buy = -90, total = 0 } -- right edges, from the card's width
+
+-- The shopping columns for a card of width w: { key = right edge } plus the item name's width.
+function PlanPage.ShopColumns(w)
+	if not w or w >= PlanPage.SHOP_WIDTH then
+		local col = PlanPage.SHOP_COLUMNS
+		return { need = col.need, have = col.have, buy = col.buy, each = col.each, total = col.total }, col.need - 50
+	end
+	local n = PlanPage.SHOP_NARROW
+	return { buy = w + n.buy, total = w + n.total }, w + n.buy - 40
+end
 
 local PLAN_COLUMNS = {
 	{ key = "icon", icon = true, width = 22 },
@@ -333,7 +344,12 @@ local PLAN_COLUMNS = {
 	MK.Column("buy", L["Buy mats"], 80, "RIGHT", "Figure"),
 	MK.Column("net", L["Net"], 80, "RIGHT", "FigureBold"),
 }
+PLAN_COLUMNS[3].fontOf = function(r)
+	return r.blocked and "Small" or "Figure"
+end
 PlanPage.COLUMNS = PLAN_COLUMNS
+PlanPage.LEARN_COLUMN = 6
+PlanPage.BLOCKED_EXTRA = 160 -- a blocked row's reason also takes the empty Buy mats and Net cells
 
 local function Range(a, b)
 	return a == b and tostring(a) or (a .. "-" .. b)
@@ -355,10 +371,10 @@ function PlanPage.LearnText(route)
 	local parts = { KIND_WORDS[route.kind] or route.kind }
 	parts[#parts + 1] = route.cost and ns.FormatCoins(route.cost) or L["price unknown"]
 	if route.favor then
-		parts[#parts + 1] = (L["%d Favor"]):format(route.favor)
+		parts[#parts + 1] = Style.Hex("skill.orange") .. (L["%d Favor"]):format(route.favor) .. "|r"
 	end
 	if route.bop then
-		parts[#parts + 1] = L["BoP"]
+		parts[#parts + 1] = Style.Hex("skill.orange") .. L["BoP"] .. "|r"
 	end
 	return table.concat(parts, " · ")
 end
@@ -398,7 +414,7 @@ function PlanPage.SaleLine(st)
 		return text
 	end
 	local why = ({ bop = L["binds on pickup"], noprice = L["no AH price"], cut = L["AH cut unverified"],
-		rule = L["the AH does not pay enough over a vendor"], nodemand = L["no sales data (TSM)"],
+		rule = L["the AH does not pay enough over a vendor"], nodemand = L["no TSM sales data"],
 		rate = L["sells too rarely at the AH"] })[s.why or ""] or L["the AH takes no more"]
 	return (L["Sells at a vendor for %s each (%s)"]):format(ns.FormatCoins(s.vendor), why)
 end
@@ -422,7 +438,7 @@ function PlanPage.View(st, ctx)
 	end
 	c.crafts, k.crafts = tostring(st.crafts), "text"
 	if st.learn then
-		c.learn, k.learn = PlanPage.LearnText(st.learn), "skill.orange"
+		c.learn, k.learn = PlanPage.LearnText(st.learn), "text"
 		local line, label = PlanPage.WhereLine(st.learn)
 		t.learn = { L["Learn first"], line, label }
 	else
@@ -434,6 +450,7 @@ function PlanPage.View(st, ctx)
 	t.net = { L["Net"], L["Mats at bulk price minus what the crafts bring back. The learn fee is not in it."] }
 	view.result, view.resultColor = c.net, k.net
 	view.sub = Range(st.from, st.to) .. " · " .. (L["%d crafts"]):format(st.crafts)
+		.. (st.cash > 0 and (" · " .. L["buy"] .. " " .. ns.FormatCoins(st.cash)) or "")
 		.. (st.learn and (" · " .. PlanPage.LearnText(st.learn)) or "")
 	return MK.Attach(st, view)
 end
@@ -485,28 +502,40 @@ function PlanPage.Hero(plan, ctx)
 	}
 end
 
--- The middle: the three parts of Net (mats at their value, bags included; learn fees; what selling brings back).
--- What you pay for mats is the Buy mats column.
+-- The middle: the gold to spend (mats to buy plus learn fees), then the three signed parts of Net (mats at
+-- their value, bags included; learn fees; what selling brings back).
+PlanPage.HERO_STATS = 4
+function PlanPage.HeroStats(t)
+	local unknown = t.learnUnknown > 0 and (" +" .. t.learnUnknown .. "?") or ""
+	return {
+		{ L["Gold to spend"], ns.FormatCoins(t.cash + t.learn) .. unknown },
+		{ L["Mats"], (MK.Signed(-t.mats)) },
+		{ L["Learn fees"], (MK.Signed(-t.learn)) .. unknown },
+		{ L["Sales bring"], (MK.Signed(t.back)) },
+	}
+end
+
 local function DrawPlanHero(_, hero, _, slot)
 	if not slot then
 		return
 	end
 	if not slot.cw then
 		slot.cw = {}
-		for i = 1, 3 do
+		for i = 1, PlanPage.HERO_STATS do
 			local label = Style.Text(slot, "Label", "text3")
 			local value = Style.Text(slot, "Figure", "text")
-			label:SetPoint("TOPLEFT", slot, "TOPLEFT", (i - 1) * 130, -2)
 			value:SetPoint("TOPLEFT", label, "BOTTOMLEFT", 0, -3)
 			slot.cw[i] = { label = label, value = value }
 		end
 	end
+	local step = math.floor((slot:GetWidth() or 0) / PlanPage.HERO_STATS)
+	step = step > 0 and step or 86
+	for i, s in ipairs(slot.cw) do
+		s.label:ClearAllPoints()
+		s.label:SetPoint("TOPLEFT", slot, "TOPLEFT", (i - 1) * step, -2)
+	end
 	local t = hero and hero.data
-	local stats = t and {
-		{ L["Mats"], ns.FormatCoins(t.mats) },
-		{ L["Learn fees"], ns.FormatCoins(t.learn) .. (t.learnUnknown > 0 and (" +" .. t.learnUnknown .. "?") or "") },
-		{ L["Sales bring"], ns.FormatCoins(t.back) },
-	} or {}
+	local stats = t and PlanPage.HeroStats(t) or {}
 	for i, s in ipairs(slot.cw) do
 		s.label:SetShown(stats[i] ~= nil)
 		s.value:SetShown(stats[i] ~= nil)
@@ -540,6 +569,7 @@ function PlanPage.Model(ctx)
 	end
 	local plan = PlanPage.Build(id)
 	PlanPage.current = plan
+	local docked = M.IsDocked(ctx)
 	local rows = PlanPage.Rows(plan, ctx)
 	local info = plan.info
 	local right = { (L["%d recipes looked at"]):format(plan.candidates) }
@@ -552,10 +582,10 @@ function PlanPage.Model(ctx)
 	return {
 		rows = rows,
 		hero = PlanPage.Hero(plan, ctx),
-		listTitle = (L["%d steps to %d"]):format(#plan.steps, plan.reached),
-		listNote = PlanPage.ListNote(plan),
+		listTitle = docked and (L["%d steps"]):format(#plan.steps) or (L["%d steps to %d"]):format(#plan.steps, plan.reached),
+		listNote = not docked and PlanPage.ListNote(plan) or nil,
 		empty = L["Nothing to plan: no recipe gives a point between your skill and the target."],
-		footer = L["Each point: the recipe with the lowest (mats - sale) / chance + learn fee / 6. Mats you have count at AH value."],
+		footer = L["Each point: the lowest (mats - sale) / chance, plus 1/6 of the learn fee. Mats you have count at AH value."],
 		footerRight = table.concat(right, " · "),
 	}
 end
@@ -640,6 +670,9 @@ function PlanPage.UpdateListTools(slot, ctx)
 	end
 	local o = Plan.Options(id)
 	local r = Plan.Resolve(id, o)
+	local docked = M.IsDocked(ctx)
+	slot.targetText:SetText(docked and L["To"] or L["Plan to"])
+	slot.capText:SetText(docked and L["Learn to"] or L["Learn up to"])
 	slot.learnable:SetOn(o.learnable and true or false)
 	for _, pair in ipairs({ { slot.target, r.target }, { slot.cap, r.learnCap } }) do
 		local box, value = pair[1], pair[2]
@@ -692,9 +725,15 @@ function PlanPage.InitRow(b, data)
 	if isGroup then
 		b.cwPlanGroup.title:SetText(data.title)
 		b.cwPlanGroup.note:SetText(data.note or "")
-	elseif b.icons and b.icons[1] then
-		b.icons[1]:SetDesaturated(data.blocked and true or false)
-		b.icons[1]:SetAlpha(data.blocked and 0.5 or 1)
+	else
+		if b.icons and b.icons[1] then
+			b.icons[1]:SetDesaturated(data.blocked and true or false)
+			b.icons[1]:SetAlpha(data.blocked and 0.5 or 1)
+		end
+		local learn = b.cells and b.cells[PlanPage.LEARN_COLUMN]
+		if data.blocked and learn then -- List re-sets the width on every init: this never adds up
+			learn:SetWidth(learn:GetWidth() + PlanPage.BLOCKED_EXTRA)
+		end
 	end
 end
 
@@ -714,7 +753,7 @@ function PlanPage.OpenLines(st)
 	end
 	if st.learn then
 		local text, label = PlanPage.WhereLine(st.learn)
-		lines[#lines + 1] = { text = text, label = label, color = "skill.orange" }
+		lines[#lines + 1] = { text = text, label = label, color = "text" }
 	end
 	lines[#lines + 1] = { text = PlanPage.SaleLine(st), color = "text2" }
 	return lines
@@ -747,29 +786,40 @@ function PlanPage.Open(content, st, ctx)
 		return
 	end
 	local y = 0
+	local w = M.OpenInnerWidth(ctx)
 	for _, line in ipairs(PlanPage.OpenLines(st)) do
-		ShopText(pool, content, "Small", line.color, line.text .. (line.label and (" " .. Style.Hex("text3") .. "[" .. line.label .. "]|r") or ""), 0, y)
+		local fs = ShopText(pool, content, "Small", line.color, line.text .. (line.label and (" " .. Style.Hex("text3") .. "[" .. line.label .. "]|r") or ""), 0, y)
+		fs:SetWidth(w) -- one line; the row's tooltip has the whole text
+		fs:SetWordWrap(false)
 		y = y + PlanPage.LINE
 	end
 	y = y + 6
-	local col = PlanPage.SHOP_COLUMNS
+	local col, nameW = PlanPage.ShopColumns(w)
 	if st.shop and #st.shop > 0 then
-		ShopText(pool, content, "Caption", "text3", L["Shopping (bags, bank and mail taken off)"], 0, y)
+		local heading = ShopText(pool, content, "Caption", "text3", col.need and L["Shopping (bags, bank and mail taken off)"] or L["Shopping"], 0, y)
+		heading:SetWidth(nameW)
+		heading:SetWordWrap(false)
 		for key, label in pairs({ need = L["Need"], have = L["Have"], buy = L["Buy"], each = L["Each"], total = L["Total"] }) do
-			ShopText(pool, content, "Caption", "text3", label, col[key], y, true)
+			if col[key] then
+				ShopText(pool, content, "Caption", "text3", label, col[key], y, true)
+			end
 		end
 		y = y + PlanPage.SHOP_LINE
 		for _, line in ipairs(st.shop) do
 			local name = MK.ItemName(line.itemID)
-			ShopText(pool, content, "Small", line.depth > 0 and "text2" or "text", name, 14 * line.depth, y):SetWidth(col.need - 50 - 14 * line.depth)
-			ShopText(pool, content, "Figure", "text2", tostring(line.need), col.need, y, true)
-			ShopText(pool, content, "Figure", line.have > 0 and "text" or "text3", tostring(line.have), col.have, y, true)
+			local fs = ShopText(pool, content, "Small", line.depth > 0 and "text2" or "text", name, 14 * line.depth, y)
+			fs:SetWidth(nameW - 14 * line.depth)
+			fs:SetWordWrap(false)
+			if col.need then
+				ShopText(pool, content, "Figure", "text2", tostring(line.need), col.need, y, true)
+				ShopText(pool, content, "Figure", line.have > 0 and "text" or "text3", tostring(line.have), col.have, y, true)
+			end
 			if line.make then
 				ShopText(pool, content, "Small", "text2", (L["make %d"]):format(line.make), col.buy, y, true)
 			else
 				ShopText(pool, content, "Figure", line.buy > 0 and "text" or "text3", tostring(line.buy), col.buy, y, true)
 			end
-			if line.unit and not line.make then
+			if col.each and line.unit and not line.make then
 				ShopText(pool, content, "Figure", "text2", ns.FormatCoins(line.unit), col.each, y, true)
 			end
 			if line.total then
@@ -779,7 +829,7 @@ function PlanPage.Open(content, st, ctx)
 			end
 			local hit = pool:Hit({ itemID = line.itemID })
 			hit:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
-			hit:SetSize(col.need - 50, PlanPage.SHOP_LINE)
+			hit:SetSize(nameW, PlanPage.SHOP_LINE)
 			y = y + PlanPage.SHOP_LINE
 		end
 		y = y + 6
