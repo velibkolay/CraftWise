@@ -305,3 +305,11 @@ it("plan page: docked, the list title is short and the note moves to the hero", 
 	local window = M.PlanPage.Model({ professionID = 197, metrics = M.WINDOW_METRICS })
 	eq(window.listTitle:find(" to ") ~= nil, true); eq(window.listNote ~= nil, true)
 end)
+
+it("plan page: no learn fee shows a dash, an unknown one a question mark", function()
+	local ns = setup()
+	local P = ns.Main.PlanPage
+	eq(P.HeroStats({ cash = 100, learn = 0, mats = 100, back = 0, learnUnknown = 0 })[3][2], ns.Main.DASH)
+	eq(P.HeroStats({ cash = 100, learn = 0, mats = 100, back = 0, learnUnknown = 1 })[3][2], "?")
+	eq(P.HeroStats({ cash = 100, learn = 300, mats = 100, back = 0, learnUnknown = 2 })[3][2], (ns.Main.Make.Signed(-300)) .. "?")
+end)

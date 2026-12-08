@@ -506,11 +506,12 @@ end
 -- their value, bags included; learn fees; what selling brings back).
 PlanPage.HERO_STATS = 4
 function PlanPage.HeroStats(t)
-	local unknown = t.learnUnknown > 0 and (" +" .. t.learnUnknown .. "?") or ""
+	local unknown = t.learnUnknown > 0 and "?" or "" -- a learn fee we do not know: the sum is a floor
+	local fees = t.learn > 0 and (MK.Signed(-t.learn)) or (t.learnUnknown > 0 and "" or M.DASH)
 	return {
 		{ L["Gold to spend"], ns.FormatCoins(t.cash + t.learn) .. unknown },
 		{ L["Mats"], (MK.Signed(-t.mats)) },
-		{ L["Learn fees"], (MK.Signed(-t.learn)) .. unknown },
+		{ L["Learn fees"], fees .. unknown },
 		{ L["Sales bring"], (MK.Signed(t.back)) },
 	}
 end
