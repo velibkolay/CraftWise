@@ -178,7 +178,6 @@ local DB_DEFAULTS = {
 	fishObjects = {}, -- [GameObject ID] = { name, t }: names the client gave for fishing loot sources (#86)
 	music = { enabled = true, channel = "Master", professions = {}, position = {} }, -- issue #17
 	minimap = { hide = false, angle = 215 },
-	flights = {}, -- [start node name][destination node name] = { secs, n, t }: flights this account flew (FlightTimes.lua, #321)
 	-- What was just looted, on screen (LootToast.lua, #114): seconds fully shown, then fade; pos = anchor.
 	lootToast = { enabled = true, duration = 4, fade = 1, value = true, locked = true },
 	-- Farm tracker (Farm.lua, #126): enabled = count loot, shown = window shown, autoStart = a session starts
@@ -194,7 +193,7 @@ local DB_DEFAULTS = {
 	-- bagsMatsOnly; Settings › Bags and loot: showDismissed. The main window keeps its own state (section,
 	-- pages, layout) in settings.ui.
 	settings = { includeUnlearned = true, hideUnpriced = false, vendorCheck = false, disenchantCheck = false, disenchantMinSamples = 10, disenchantMarginPct = 15, disenchantKind = "armour", loopAlert = true, loopAlertMin = 0, flipAlert = true, flipAlertMin = 100, flipJunk = true, flipList = true, ahBuyConfirm = 100000, snipeAlert = true, trainAll = true, saleToast = true, saleSound = true, undercutWatch = false, undercutInterval = 45, undercutSound = true, expiredToast = false, expiredWarn = true, learnFitsSkill = false, showKept = true,
-		showDismissed = false, interface = { squareMinimap = false, hideButtons = false, hideCompartment = false, flightTimes = false, flightBar = false, flightBig = false, flightScale = 1.25, tipTarget = false, tipGuildRank = false, dressStrip = false, dressAnim = false, volumeSlider = false, wowheadLink = false }, ahMinPercent = 20, ahMinCopper = 10, bagsMatsOnly = false,
+		showDismissed = false, interface = { squareMinimap = false, hideButtons = false, hideCompartment = false, tipTarget = false, tipGuildRank = false, dressStrip = false, dressAnim = false, volumeSlider = false, wowheadLink = false }, ahMinPercent = 20, ahMinCopper = 10, bagsMatsOnly = false,
 		craftRunHours = 8, -- listing duration the Craft run plans for (#399); the sell frame's choices, 8 h confirmed in game
 		ahPanel = { closed = false, sections = {} }, -- the Buy panel beside the AH (#402): closed by its X, and which sections the player opened or closed by hand
 		craftListPos = {}, -- the craft list panel moved by its title (#397): { point, relPoint, x, y }; empty = beside the profession window
@@ -255,6 +254,13 @@ ns.On("ADDON_LOADED", function(_, loaded)
 		end
 	end
 	ns.db.sellVendor = nil
+	-- #462: the flight times feature is gone; its recorded flights and switches are dropped.
+	ns.db.flights = nil
+	if type(ns.db.settings.interface) == "table" then
+		for _, key in ipairs({ "flightTimes", "flightBar", "flightBig", "flightScale" }) do
+			ns.db.settings.interface[key] = nil
+		end
+	end
 	ns.db.debug = { unknownEvents = ns.unknownEvents }
 	ns.Notify("DB_READY")
 	ns.MigrateCharKey() -- "pending" when the client doesn't know the character yet: retried below

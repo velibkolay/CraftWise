@@ -1181,19 +1181,6 @@ New file `MinimapStyle.lua` in the TOC: needs a full game restart once. Settings
 - [ ] Addon compartment on: the compartment button is gone and stays gone after `/reload`, zoning and the next addon registration. Off: it is back.
 - [ ] Leatrix Plus loaded: Settings > Interface shows the note that both act on the same things.
 
-## Interface › Flight map (#321, part 2)
-New file `FlightTimes.lua` in the TOC: needs a full game restart once. Settings > Interface: Flight times, Flight bar, Bigger flight map (+ size); all off by default.
-- [ ] All off: the flight map, its tooltips and flights are exactly as before; no Lua errors.
-- [ ] Which frame does Forever open: `TaxiFrame` (`/dump TaxiFrame:IsShown()` with the map open) or `FlightMapFrame`? Both are hooked; note which one shows the tooltip line.
-- [ ] Flight times on, open a flight master: hover a reachable node: a grey line "Flight time: not recorded". Fly there. After landing, `/dump CraftWiseDB.flights` has `[start][destination] = { secs, n = 1, t }` and the hover line reads "Flight time: m:ss". Nothing is shown on the current or an unreachable node. Hover several times: the line is there once.
-- [ ] Is the time right? Compare with a stopwatch from the takeoff to the landing (within a second or two). Fly the same route again: n = 2, the time updates.
-- [ ] A route with a stop on the way (destination reached over two or more legs): does the flight land at the stop (PLAYER_CONTROL_GAINED fires) or fly through? If it lands at the stop, the first landing is **not** a whole route: check that it is not recorded under the final destination (a flight is recorded only when control comes back after the last leg; note what happens).
-- [ ] Cut short: take a new destination in the air, or use the "Request stop" button; after landing nothing new is recorded. Choose a destination and close the map without flying: nothing is recorded.
-- [ ] `UnitOnTaxi("player")` is true when `PLAYER_CONTROL_LOST` fires at takeoff? (If not, the second check one second later should catch it; note if the bar then starts late.)
-- [ ] Flight bar on: at takeoff a bar appears at the top ("To <destination>"); a route flown before shows the time left counting down, then "arriving"; a route never flown says "Time not recorded". With a multi-leg route the "next stop" is the first leg's stop and stays so for the whole flight (the client gives no progress): is that acceptable, or does the flight land there?
-- [ ] Bigger flight map on: the flight map opens at the chosen size (1.0 to 1.5); does it stay on screen and keep clicking correctly? Turn it off: back to normal size without a reload.
-- [ ] #333, landing: does `UnitOnTaxi("player")` turn false before or after `PLAYER_CONTROL_GAINED` in Forever? Fly with the bar on and after landing `/dump UnitOnTaxi("player")` at once and again a second later; note which. Either way the bar must be gone within about two seconds of landing and the flight recorded (`/dump CraftWiseDB.flights`), with a time from takeoff to the moment control came back (stopwatch to the landing, within a second or two).
-- [ ] #333, walking out of the flight master with a pet out right after landing: the bar does not stay on screen.
 ## Interface › Tooltips (#321, part 3)
 New file `UnitTooltip.lua` in the TOC: needs a full game restart once. Settings > Interface: "Unit tooltip: target" and "Unit tooltip: guild rank", both off by default.
 - [ ] Both off: unit tooltips look as before.
@@ -1568,7 +1555,7 @@ No TOC change; `/reload` is enough. Needs AH prices for dust, essence and shards
 No TOC change; `/reload` is enough. Baseline before the change on the Mac alt client: 0.24 ms/frame and 45-54 MB while idle.
 - [ ] Re-measure idle: stand still (no window open, no farm tracker, Link off) and run `/vperf addons` twice, 60 s apart. CraftWise's ms/frame should be near zero and flat.
 - [ ] Re-measure while travelling: fly or ride a route for a minute, then `/vperf addons` again. Note CraftWise's ms/frame and memory next to the idle numbers.
-- [ ] Settings › Debug › Record for the same minute, then read the report: the recorder now names the frame and timer drivers under "Hooks and timers": `FarmFrame.lua: tick`, `Farm page: tick`, `Main: window tick`, `Main: AH bar poll`, `Link.lua pump`, `Restock: check`, `Auctions: watch tick`, `Auctions page: watch countdown`, `LootToast: render`, `Style: tween step`, `States: skeleton step`, `MinimapStyle: reveal poll`, `FlightTimes: bar`, `Music page: poll`, `Video: frame step`. Nothing but event handlers and the 30 s `Restock: check` should appear in a still minute with nothing open.
+- [ ] Settings › Debug › Record for the same minute, then read the report: the recorder now names the frame and timer drivers under "Hooks and timers": `FarmFrame.lua: tick`, `Farm page: tick`, `Main: window tick`, `Main: AH bar poll`, `Link.lua pump`, `Restock: check`, `Auctions: watch tick`, `Auctions page: watch countdown`, `LootToast: render`, `Style: tween step`, `States: skeleton step`, `MinimapStyle: reveal poll`, `Music page: poll`, `Video: frame step`. Nothing but event handlers and the 30 s `Restock: check` should appear in a still minute with nothing open.
 - [ ] Farm tracker with "Fade to 40 %" on: it still fades when the mouse leaves through one of its rows and comes back when it enters (the check runs ten times a second now).
 - [ ] Sell › Auctions: the watch countdown moves while the page shows and stops costing anything after you leave the page.
 - [ ] Link (when it is switched on again): hellos still find the other character within a few seconds; a transfer still runs at the fast rate and the pump returns to the 5 s idle timer when it ends.
