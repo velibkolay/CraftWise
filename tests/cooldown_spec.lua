@@ -213,3 +213,39 @@ it("a plain recipe is not touched: no cooldown on the row, none on its plan line
 	local plan = ns.Basket.BuildRun({})
 	eq(plan.lines[1].count, 5); eq(plan.lines[1].cooldown, nil); eq(plan.skipped.cooldown, 0)
 end)
+
+---------------------------------------------------------------------------------------- no vendor price for a made reagent (#464)
+
+it("Refined Deeprock Salt has no bundled vendor price: Cured Rugged Hide costs the AH salt, and the per day figure uses it (#464)", function()
+	local ns, stub = LoadAddon({ auctionator = true, data = true })
+	stub.names.player = "Veli"
+	local HIDE, SALT, CURED = 8171, 15409, 15407
+	eq(ns.VendorPrices[SALT], nil, "the generated table leaves the item a cooldown item makes out")
+	ns.VendorPrices[SALT] = 4000 -- the old 40s: even then the guard ignores a bundled price for it
+	eq(ns.GetVendorBuyPrice(SALT), nil, "no bundled vendor price for an item in ns.CooldownItems")
+	ns.db.vendor[SALT] = 3500 -- seen at a real merchant: that still counts
+	eq(ns.GetVendorBuyPrice(SALT), 3500)
+	ns.db.vendor[SALT] = nil
+	stub.items[HIDE] = { name = "Rugged Hide" }
+	stub.items[SALT] = { name = "Refined Deeprock Salt" }
+	stub.items[CURED] = { name = "Cured Rugged Hide", sellPrice = 100 }
+	stub.ah[HIDE], stub.ah[SALT], stub.ah[CURED] = 3000, 14 * 10000, 50000
+	local buy = ns.GetBuyPrice(SALT)
+	eq(buy.copper, 14 * 10000); eq(buy.source, "auction", "costed at the AH, not at a vendor")
+	stub.profession = { id = 165, name = "Leatherworking", skill = 225, max = 225, recipes = {
+		[19047] = { info = { name = "Cured Rugged Hide", learned = true },
+			schematic = stub.Schematic({ { HIDE, 1 }, { SALT, 1 } }, CURED, 2) },
+	} }
+	stub.Fire("TRADE_SKILL_SHOW")
+	local row
+	for _, r in ipairs(ns.BuildRows(165, false, "profit")) do
+		if r.recipeID == 19047 then row = r end
+	end
+	assert(row, "Cured Rugged Hide row")
+	eq(row.cost, 14 * 10000 + 3000, "14g of salt plus the hide")
+	assert(row.profit, "the sale price is known")
+	local Craft = ns.Main.CraftPage
+	local d = Craft.Daily(row, { gone = 14, days = 7 }) -- 2 a day sold, the recipe yields 2: one craft a day
+	eq(d.crafts, 1)
+	eq(d.daily, row.profit, "the per day figure is the profit of a craft that costs the AH salt plus the hide")
+end)
