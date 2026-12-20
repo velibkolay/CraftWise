@@ -313,9 +313,11 @@ function ns.AuctionSale(itemID, count)
 	return sale
 end
 
--- Seen at a merchant beats the bundled list (Data/Vendor.lua), which is the base price.
+-- Seen at a merchant beats the bundled list (Data/Vendor.lua), which is the base price. An item a cooldown item makes
+-- (Refined Deeprock Salt, ns.CooldownItems) has no bundled vendor price: no vendor sells it (#464).
 function ns.GetVendorBuyPrice(itemID)
-	local price = (ns.db and ns.db.vendor[itemID]) or (ns.VendorPrices and ns.VendorPrices[itemID])
+	local bundled = ns.VendorPrices and not (ns.CooldownItems and ns.CooldownItems[itemID]) and ns.VendorPrices[itemID]
+	local price = (ns.db and ns.db.vendor[itemID]) or bundled
 	return price and price > 0 and price or nil
 end
 
