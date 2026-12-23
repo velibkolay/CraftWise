@@ -249,3 +249,31 @@ it("Refined Deeprock Salt has no bundled vendor price: Cured Rugged Hide costs t
 	eq(d.crafts, 1)
 	eq(d.daily, row.profit, "the per day figure is the profit of a craft that costs the AH salt plus the hide")
 end)
+
+---------------------------------------------------------------------------------------- a spell cooldown recipe is never a maker (#468)
+
+it("a learned recipe with a spell cooldown makes a reagent: the reagent costs the AH price, not the craft cost (#468)", function()
+	local ns, stub = LoadAddon({ auctionator = true })
+	stub.names.player = "Veli"
+	local FELT, CLOTH, BAG, R_CLOTH, R_BAG = 990301, 990302, 990303, 990401, 990402
+	for id, name in pairs({ [FELT] = "Testfelt", [CLOTH] = "Testcloth", [BAG] = "Testbag" }) do stub.items[id] = { name = name } end
+	stub.items[BAG].sellPrice = 100
+	stub.ah[FELT], stub.ah[CLOTH], stub.ah[BAG] = 700, 41 * 10000, 30 * 10000
+	stub.profession = { id = 197, name = "Testtailoring", skill = 225, max = 300, recipes = {
+		[R_CLOTH] = { info = { name = "Testcloth", learned = true }, schematic = stub.Schematic({ { FELT, 2 } }, CLOTH) },
+		[R_BAG] = { info = { name = "Testbag", learned = true }, schematic = stub.Schematic({ { CLOTH, 1 } }, BAG) },
+	} }
+	ns.RecipeCooldowns = { [R_CLOTH] = 95 * MS_HOUR }
+	stub.Fire("TRADE_SKILL_SHOW")
+	eq(ns.KnownRecipesFor(CLOTH), nil, "the cooldown recipe is not a maker of its output")
+	local rows = {}
+	for _, r in ipairs(ns.BuildRows(197, false, "profit")) do rows[r.recipeID] = r end
+	eq(rows[R_BAG].cost, 41 * 10000, "the bag costs the AH cloth, not 2 felt")
+	assert(rows[R_BAG].profit < 0, "so it is a loss, not a gain")
+	eq(rows[R_CLOTH].cooldown.kind, "spell", "the cooldown recipe keeps its own row and its cooldown")
+	eq(rows[R_CLOTH].cost, 2 * 700)
+	-- without the cooldown the recipe is a maker again (the crafted cost wins when it is cheaper)
+	ns.RecipeCooldowns = {}
+	ns.Notify("RECIPES_CHANGED")
+	assert(ns.KnownRecipesFor(CLOTH), "an ordinary recipe is a maker")
+end)

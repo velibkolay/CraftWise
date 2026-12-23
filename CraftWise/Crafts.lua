@@ -207,6 +207,62 @@ function CL.Today(now)
 	return tonumber(date("%Y%m%d", now or time()))
 end
 
+-- Items a recipe with a spell cooldown makes (Mooncloth), { [itemID] = true }.
+local function CooldownMade()
+	local made = {}
+	for recipeID in pairs(ns.RecipeCooldowns or {}) do
+		local _, output = ns.RecipeFallback(recipeID)
+		if output and output.itemID then
+			made[output.itemID] = true
+		end
+	end
+	return made
+end
+
+-- #468: until then a learned recipe with a spell cooldown priced its output at the craft cost, so a recipe using it
+-- (Mooncloth Bag) logged a profit about 40g per craft too high. The log keeps only sums, not the cost of each craft,
+-- so the right profit cannot be recomputed: the recorded profit of every recipe whose reagents include such an item is
+-- dropped (profit, crafts with a profit and timed profit back to 0), the craft counts stay. Once per log; it covers the
+-- characters of this machine (the other machine's log is fixed there). Returns the number of buckets cleared.
+function CL.DropCooldownProfits(log)
+	local made, cleared = CooldownMade(), 0
+	if next(made) == nil then
+		return 0
+	end
+	local affected = {}
+	local function Clear(b)
+		if (b[3] or 0) ~= 0 or (b[4] or 0) ~= 0 or (b[7] or 0) ~= 0 then
+			b[3], b[4] = 0, 0
+			if b[7] then
+				b[7] = 0
+			end
+			cleared = cleared + 1
+		end
+	end
+	for _, char in pairs(log.chars) do
+		for recipeID, entry in pairs(char) do
+			if affected[recipeID] == nil then
+				affected[recipeID] = false
+				local reagents = ns.RecipeFallback(recipeID)
+				for _, r in ipairs(reagents or {}) do
+					if made[r.itemID] then
+						affected[recipeID] = true
+					end
+				end
+			end
+			if affected[recipeID] then
+				for _, b in pairs(entry.days) do
+					Clear(b)
+				end
+				if entry.earlier then
+					Clear(entry.earlier)
+				end
+			end
+		end
+	end
+	return cleared
+end
+
 -- The log table; the first call also seeds the undated bucket from skillups, once.
 function CL.Store()
 	local db = ns.db
@@ -231,6 +287,10 @@ function CL.Store()
 				log.before[recipeID] = n
 			end
 		end
+	end
+	if not log.fixed468 and ns.RecipeCooldowns and ns.RecipeFallback then
+		log.fixed468 = true
+		CL.DropCooldownProfits(log)
 	end
 	return log
 end
