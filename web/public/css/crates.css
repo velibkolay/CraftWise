@@ -22,7 +22,6 @@
 .cr-check { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
 .cr-check input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
 .cr-buys { display: inline-flex; align-items: center; gap: 8px; margin-right: 16px; }
-.cr-buys input { width: 64px; text-align: right; }
 
 .tbl.cr-table { min-width: 940px; }
 .tbl.cr-table td.c-name { line-height: 17px; padding-top: 3px; padding-bottom: 3px; }
