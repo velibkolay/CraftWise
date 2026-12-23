@@ -976,7 +976,9 @@ function ns.KnownRecipesFor(itemID)
 		makers = {}
 		for _, prof in pairs(ns.charDB and ns.charDB.professions or {}) do
 			for recipeID, recipe in pairs(prof.recipes) do
-				if recipe.learned then
+				-- A spell cooldown (Mooncloth, transmutes) caps a recipe at one unit per cooldown: it can never set the
+				-- price of a reagent, so it is costed at its AH value like a self-gathered mat (#468).
+				if recipe.learned and not (ns.RecipeCooldowns and ns.RecipeCooldowns[recipeID]) then
 					local reagents, output = recipe.reagents, recipe.output
 					if not reagents then
 						reagents, output = ns.RecipeFallback(recipeID)

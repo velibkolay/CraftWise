@@ -1181,3 +1181,24 @@ it("share card layout: matches the target numbers and no element overlaps anothe
 	for _, name in ipairs(five.order) do out[#out + 1] = name .. " y=" .. five.elements[name].y .. " h=" .. five.elements[name].h end
 	print("       layout, 5 rows: " .. table.concat(out, "; ") .. "; rules=" .. table.concat(five.rules, ",") .. "; height=" .. five.height)
 end)
+
+it("#468: logged profit of a recipe using a cooldown-made item (Mooncloth Bag) is dropped once, counts stay, others untouched", function()
+	local BAG_R, MOONCLOTH_R, BOOTS = 18445, 18560, R_BOOTS
+	local saved = { crafted = { chars = { ["TestRealm-Velikopter"] = {
+		[BAG_R] = { days = { [20261223] = { 4, 4, 60400, 4, 100, 4, 60400 } }, earlier = { 2, 2, 30000, 2 } },
+		[MOONCLOTH_R] = { days = { [20261223] = { 1, 1, 5000, 1 } } },
+		[BOOTS] = { days = { [20261223] = { 3, 3, 900, 3 } } },
+	} }, before = {}, seeded = true } }
+	local ns = LoadAddon({ savedDB = saved, data = true })
+	local log = ns.CraftLog.Store()
+	local chars = log.chars["TestRealm-Velikopter"]
+	local d = chars[BAG_R].days[20261223]
+	eq(d[1], 4, "craft count kept"); eq(d[3], 0, "profit dropped"); eq(d[4], 0, "no crafts with a profit"); eq(d[5], 100, "active time kept"); eq(d[7], 0, "timed profit dropped")
+	eq(chars[BAG_R].earlier[3], 0, "the folded part too"); eq(chars[BAG_R].earlier[1], 2)
+	eq(chars[MOONCLOTH_R].days[20261223][3], 5000, "the cooldown recipe's own profit is right (it uses felcloth)")
+	eq(chars[BOOTS].days[20261223][3], 900, "an unrelated recipe is untouched")
+	eq(log.fixed468, true)
+	d[3], d[4] = 777, 1 -- a later craft logged with the right cost
+	ns.CraftLog.Store()
+	eq(d[3], 777, "the correction runs once")
+end)
