@@ -34,6 +34,7 @@ export interface ItemInfo {
 
 export interface BrowseItem extends ItemInfo {
 	current: Current | null;
+	depth: { t: number; total: number | null; tiers: Tier[] | null } | null;
 	typical: Typical;
 	days: (DayRow & { src: string })[];
 }

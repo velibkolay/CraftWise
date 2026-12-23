@@ -2,7 +2,7 @@
 // route /me/crates. All data here is invented.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { crateParts, guideFavor } from "../site/lib/crateFavorGuide";
-import { type AhPrice, crateGroups, crateIds, crateList, favorBalance, favorIds, favorText, matchesQuery, merchants, reprice, standingMet, wareNotes, wareValue } from "../site/lib/crates";
+import { type AhPrice, bulkCost, crateGroups, crateIds, crateList, favorBalance, favorIds, favorText, matchesQuery, merchants, reprice, standingMet, wareNotes, wareValue } from "../site/lib/crates";
 import { PAGE_HEADERS } from "../src/pages";
 import { access, accessJwt, accessKey, type AccessKey, call, clearData, serveAccessKeys } from "./helpers";
 
@@ -125,6 +125,58 @@ describe("repricing", () => {
 	it("uses any AH price where the snapshot has none", () => {
 		expect(reprice(null, null, SNAP_T, price(SNAP_T - 99, 7), 3)).toMatchObject({ copper: 21, source: "ah" });
 		expect(reprice(null, null, SNAP_T, undefined)).toBeNull();
+	});
+});
+
+describe("buying many (#466)", () => {
+	const depth = (t: number, total: number, tiers: [number, number][]) => ({ t, total, tiers: tiers.map(([p, q]) => ({ price: p, qty: q })) });
+
+	it("costs units from the cheapest price level up, the rest past the stored levels at the dearest", () => {
+		const d = depth(100, 500, [[11, 1], [12, 3], [13, 6]]);
+		expect(bulkCost(d, 1)).toEqual({ need: 1, cost: 11, beyond: 0, short: false, listed: 500 });
+		expect(bulkCost(d, 10)).toEqual({ need: 10, cost: 11 + 36 + 78, beyond: 0, short: false, listed: 500 });
+		expect(bulkCost(d, 12)).toEqual({ need: 12, cost: 11 + 36 + 78 + 26, beyond: 2, short: false, listed: 500 });
+		expect(bulkCost(depth(100, 8, [[11, 8]]), 10)).toMatchObject({ cost: 110, beyond: 2, short: true, listed: 8 });
+		expect(bulkCost(null, 5)).toBeNull();
+		expect(bulkCost(depth(100, 0, []), 5)).toBeNull();
+	});
+
+	it("prices each purchase at the average of buying units x buys, only with levels of the same scan", () => {
+		const ah: AhPrice = { ...price(SNAP_T + 60, 11), depth: depth(SNAP_T + 60, 340, [[11, 1], [12, 3], [13, 6]]) };
+		// 10 crates: (11 + 36 + 78) / 10
+		expect(reprice(null, null, SNAP_T, ah, 1, 10)).toMatchObject({ copper: 12.5, source: "ah", bulk: { need: 10 } });
+		// a bundle of 2 for 5 crates: 10 units, the same 125 over 5 purchases
+		expect(reprice(null, null, SNAP_T, ah, 2, 5)?.copper).toBe(25);
+		// one purchase of one unit: the lowest listing
+		expect(reprice(null, null, SNAP_T, ah, 1, 1)?.copper).toBe(11);
+		// a snapshot newer than the scan (scan, then /reload): the lot's price still comes from the levels
+		expect(reprice(400, "current lowest · Horde AH", SNAP_T + 600, ah, 1, 10)).toMatchObject({ copper: 12.5, source: "ah" });
+		// a crafted cost stays when it is cheaper than the lot
+		expect(reprice(10, "crafted", SNAP_T + 600, ah, 1, 10)?.source).toBe("snapshot");
+		expect(reprice(15, "crafted", SNAP_T + 600, ah, 1, 10)).toMatchObject({ copper: 12.5, source: "ah" });
+		// one purchase: the old rule, the newer snapshot wins
+		expect(reprice(400, "current lowest · Horde AH", SNAP_T + 600, ah, 1, 1)?.source).toBe("snapshot");
+		// a browse after the scan moved the lowest price: the old levels are not used
+		expect(reprice(null, null, SNAP_T, { ...ah, t: SNAP_T + 120 }, 1, 10)).toEqual({ copper: 11, source: "ah", label: "Horde AH now", t: SNAP_T + 120 });
+	});
+
+	it("ranks again for the crates to buy: a crate cheap only for its first listing falls behind", () => {
+		const prices = new Map<number, AhPrice>([
+			// Herbs crate: one at 300, then 2000 each
+			[900001, { ...price(SNAP_T + 60, 300), depth: depth(SNAP_T + 60, 50, [[300, 1], [2000, 49]]) }],
+			[910001, { ...price(SNAP_T + 60, 10), depth: depth(SNAP_T + 60, 5000, [[10, 5000]]) }],
+		]);
+		const one = crateList(data, SNAP_T, prices, 1);
+		const ten = crateList(data, SNAP_T, prices, 10);
+		expect(one.buys).toBe(1);
+		expect(ten.buys).toBe(10);
+		const herbs1 = one.list.find((c) => c.id === 900001)!;
+		const herbs10 = ten.list.find((c) => c.id === 900001)!;
+		expect(herbs1.crate?.copper).toBe(300);
+		expect(herbs10.crate?.copper).toBe((300 + 9 * 2000) / 10);
+		expect(herbs10.fill?.cost?.copper).toBe(200); // 20 x 10, deep supply
+		expect(one.best).toBe(900001);
+		expect(ten.best).toBe(900002);
 	});
 });
 

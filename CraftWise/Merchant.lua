@@ -579,6 +579,24 @@ function M.Sellers(itemID)
 	return out
 end
 
+-- True when itemID was recorded at one merchant or more and every one of them sells it in limited stock
+-- (n >= 0: 0 or 1 Copper Modulator at the three merchants seen). Such a vendor price buys a few units, not a
+-- bulk lot: the crate ranking prices the item at the AH instead (#466). An unlimited (-1) or unread stock at
+-- any merchant makes it false.
+function M.LimitedOnly(itemID)
+	local seen = false
+	for _, m in pairs(Store() or {}) do
+		local item = m.items and m.items[itemID]
+		if item then
+			if type(item.n) ~= "number" or item.n < 0 then
+				return false
+			end
+			seen = true
+		end
+	end
+	return seen
+end
+
 -- Recorded item IDs whose name contains text (case-insensitive), sorted by name.
 function M.FindItems(text)
 	text = (text or ""):lower()

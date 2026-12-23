@@ -413,7 +413,7 @@ next UTC day.
 
 `/api/browse` takes exactly one of `class` (an item class ID, or `none` for items without info; optionally
 `subclass`), `q` (as `/api/items`, at most 50 items) or `ids` (at most 100 item IDs, the site's favourites: the browser's own plus, behind Access, the watch list from `/api/me/watch`, #165, #244; with that list the site's star writes to it through `POST /api/me/watch`). Each
-item: `{ id, name, quality, icon, class, subclass, className, subclassName, sellPrice, current, typical, days }` with `current` and `typical` as on
+item: `{ id, name, quality, icon, class, subclass, className, subclassName, sellPrice, current, depth, typical, days }` with `current`, `depth` (#466) and `typical` as on
 `/api/items/<id>` (house of the request, suffix 0; `current` `null` when the house has no price) and `days` the
 daily rows of the last 9 days (`{ day, src, lo, typ, hi, qtyMax }`), enough for a 24 h and a 7 day change and a
 7 day sparkline. At most 500 items (`more: true` beyond). The class index behind `/api/categories` and

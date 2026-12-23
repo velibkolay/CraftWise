@@ -306,3 +306,29 @@ it("after an AH full scan (#90): a crate the client hasn't cached is found by th
 	eq(e.crate, 4000); eq(e.fill.name, "Silverleaf"); eq(e.fill.id, SILVER); eq(e.fill.total, 500)
 	eq(e.perFavor, 4500 / 30)
 end)
+
+it("a bundle item every merchant sells in limited stock is priced at the AH, not the vendor (#466)", function()
+	local ns, stub = setup()
+	stub.tooltips[HERBS] = { HERBS_LINES[1], HERBS_LINES[2], { leftText = "30 Merchant's Favor" } }
+	carry(stub, { [HERBS] = 1 })
+	stub.ah[HERBS] = 5000
+	stub.ah[PEACE], stub.ah[SILVER] = 40, 30
+	ns.db.vendor[SILVER] = 2
+	ns.db.merchants[10] = { name = "A", items = { [SILVER] = { name = "Silverleaf", p = 2, s = 1, n = 0 } } }
+	ns.db.merchants[11] = { name = "B", items = { [SILVER] = { name = "Silverleaf", p = 2, s = 1, n = 1 } } }
+	eq(ns.Merchant.LimitedOnly(SILVER), true); eq(ns.Merchant.LimitedOnly(PEACE), false)
+	local e = ns.Crates.Ranked()[1]
+	-- 20 Silverleaf at the AH's 30 = 600, not 20 x 2 from a vendor that has 0 or 1 in stock.
+	eq(e.fill.name, "Silverleaf"); eq(e.fill.total, 600); has(e.fill.label, "vendor stock limited")
+	eq(ns.Crates.SnapshotCrates().list[1].options[2].how, e.fill.label)
+	-- One merchant with unlimited stock: the vendor price stands.
+	ns.db.merchants[12] = { name = "C", items = { [SILVER] = { name = "Silverleaf", p = 2, s = 1, n = -1 } } }
+	eq(ns.Merchant.LimitedOnly(SILVER), false)
+	e = ns.Crates.Ranked()[1]
+	eq(e.fill.total, 40); eq(e.fill.label, "vendor")
+	-- Limited everywhere and no AH price: no price for that bundle (the vendor's is never used).
+	ns.db.merchants[12] = nil
+	stub.ah[SILVER] = nil
+	e = ns.Crates.Ranked()[1]
+	eq(e.options[2].total, nil); eq(e.fill.name, "Peacebloom")
+end)

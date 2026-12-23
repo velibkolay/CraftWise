@@ -829,6 +829,14 @@ function M.RefreshScope()
 			AddToScope(itemID)
 		end
 	end
+	-- Waylaid crates and their bundle items (#466): the crates page prices buying many of them, which needs the
+	-- price levels only scope items keep. Crates are recorded when their tooltip is read (Crates.lua).
+	for itemID, rec in pairs(ns.db and ns.db.crates or {}) do
+		AddToScope(itemID)
+		for _, f in ipairs(rec.fill or {}) do
+			AddToScope(f.id)
+		end
+	end
 	checked = {} -- a new profession can take items a previous check left out
 	if ns.PersistSellPrices then
 		ns.PersistSellPrices(db.scope.items) -- vendor floor for uncached items later (#83)

@@ -484,6 +484,14 @@ it("scope: the character's recipe cache, known and learnable", function()
 	eq(M.InScope(24), true)
 end)
 
+it("scope: recorded Waylaid crates and the items of their bundles (#466)", function()
+	local M, stub, ns = Market()
+	ns.db.crates = { [248707] = { name = "Waylaid Crate: Journeyman Parts", fill = { { n = 7, name = "Whirring Bronze Gizmo", id = 4375 }, { n = 5, name = "Not resolved" } } } }
+	stub.Fire("PLAYER_LOGIN")
+	eq(M.InScope(248707), true); eq(M.InScope(4375), true)
+	eq(M.InScope(99), false)
+end)
+
 it("scope: bundled recipes of every profession, whether a character knows it or not (#232)", function()
 	local M, stub, ns = Market({ data = true })
 	ns.charDB.professions[165] = { name = "Leatherworking", recipes = {} }

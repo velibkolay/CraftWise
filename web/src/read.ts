@@ -629,6 +629,8 @@ export async function browse(env: Env, url: URL, now: number): Promise<Response>
 					...namesOut(names, i?.class ?? null, i?.subclass ?? null),
 					sellPrice: i?.sell_price ?? null,
 					current: p ? currentOut(p) : null,
+					// the cheapest tiers of the latest scan, as /api/items/<id>: the crates page prices buying many (#466)
+					depth: p && p.depth_t !== null ? { t: p.depth_t, total: p.depth_total, tiers: tierList(p.depth ?? null) } : null,
 					typical: typical(d, today, Boolean(p || d.length)),
 					days: d.map((r) => ({ day: r.day, src: r.src === 1 ? "craftwise" : "last", lo: r.lo, typ: r.typ, hi: r.hi, qtyMax: r.qty_max })),
 				};

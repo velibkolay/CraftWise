@@ -16,12 +16,47 @@ export const AH_CUT = 0.05;
 
 // ---- Prices -------------------------------------------------------------------------------------
 
-// A current AH price from /api/browse (`current` and `typical` of one item at the Horde AH).
+// The cheapest price levels of the latest scan (/api/browse `depth`, at most 8 of them, prices rising).
+export interface Depth {
+	t: number;
+	total: number | null; // units listed in all
+	tiers: { price: number; qty: number }[];
+}
+
+// A current AH price from /api/browse (`current`, `depth` and `typical` of one item at the Horde AH).
 export interface AhPrice {
 	t: number; // when it was seen
 	min: number | null; // lowest unit price
 	listed: boolean; // false: the latest full scan didn't list it
 	typical: number | null; // median daily typical of 3 days, when there is one
+	depth?: Depth | null;
+}
+
+// Buying `need` units from the cheapest listed price levels first, as Market.lua M.FillBatch (#466). Only the 8
+// cheapest levels are kept: units beyond them (`beyond`) are counted at the dearest of those, so the cost is a lower
+// bound there. `short`: the AH listed fewer units than `need` in all.
+export interface Bulk {
+	need: number;
+	cost: number;
+	beyond: number;
+	short: boolean;
+	listed: number | null;
+}
+
+export function bulkCost(depth: Depth | null | undefined, need: number): Bulk | null {
+	const tiers = depth?.tiers ?? [];
+	if (!tiers.length || !(need >= 1)) return null;
+	let left = need;
+	let cost = 0;
+	for (const tier of tiers) {
+		const take = Math.min(left, tier.qty);
+		cost += take * tier.price;
+		left -= take;
+		if (left === 0) break;
+	}
+	cost += left * tiers[tiers.length - 1]!.price;
+	const listed = depth?.total ?? null;
+	return { need, cost, beyond: left, short: listed !== null && listed < need, listed };
 }
 
 // A price as the page uses it: where it comes from and when it was seen.
@@ -30,19 +65,31 @@ export interface Priced {
 	source: "snapshot" | "ah";
 	label: string; // the snapshot's price label ("crafted", "vendor", "typical · Horde AH"), or "Horde AH now"
 	t: number | null; // snapshot time, or when the AH price was seen
+	bulk?: Bulk; // AH prices from the price levels: what buying all of them costs (copper = cost / buys)
 }
 
 const fixedSource = (label: string | null) => label === "crafted" || (label ?? "").startsWith("vendor");
 
 // The snapshot froze its prices at upload; the AH prices of the public API move on. A newer listed AH price
 // replaces an AH-based one; a crafted or vendor cost stays unless the newer AH price is cheaper (the addon
-// takes the cheapest way, #47). Without a snapshot price any AH price is used. `units` = units bought.
-export function reprice(snap: number | null, snapLabel: string | null, snapT: number | null, ah: AhPrice | undefined, units = 1): Priced | null {
+// takes the cheapest way, #47). Without a snapshot price any AH price is used. `units` = units one purchase
+// takes, `buys` = purchases (crates to buy, #466): with the price levels of the same scan the AH price is the
+// average cost per purchase of buying units x buys from the cheapest levels up, else the lowest listing x units;
+// for more than one purchase that average replaces an AH-based snapshot price whatever their ages.
+export function reprice(snap: number | null, snapLabel: string | null, snapT: number | null, ah: AhPrice | undefined, units = 1, buys = 1): Priced | null {
 	const fromSnap: Priced | null = snap !== null ? { copper: snap, source: "snapshot", label: snapLabel ?? "snapshot", t: snapT } : null;
-	const fromAh: Priced | null = ah && ah.listed && ah.min !== null ? { copper: ah.min * units, source: "ah", label: "Horde AH now", t: ah.t } : null;
+	let fromAh: Priced | null = null;
+	if (ah && ah.listed && ah.min !== null) {
+		// a browse after the scan may update only the lowest price: older levels aren't what is listed now
+		const bulk = ah.depth && ah.depth.t >= ah.t ? bulkCost(ah.depth, units * buys) : null;
+		fromAh = bulk ? { copper: bulk.cost / buys, source: "ah", label: "Horde AH now", t: ah.t, bulk } : { copper: ah.min * units, source: "ah", label: "Horde AH now", t: ah.t };
+	}
 	if (!fromAh) return fromSnap;
 	if (!fromSnap) return fromAh;
-	if (snapT !== null && ah!.t <= snapT) return fromSnap;
+	// The price of many needs the price levels, which only the site has: the snapshot's own is one unit's, also
+	// when the snapshot is newer than the scan (scan, then /reload, #466). A single purchase keeps the old rule.
+	const lot = buys > 1 && fromAh.bulk !== undefined;
+	if (!lot && snapT !== null && ah!.t <= snapT) return fromSnap;
 	if (fixedSource(snapLabel)) return fromAh.copper < fromSnap.copper ? fromAh : fromSnap;
 	return fromAh;
 }
@@ -86,6 +133,7 @@ export interface CrateList {
 	best: number | null; // cheapest to buy and fill per Favor
 	bestHeld: number | null; // cheapest to fill per Favor among the crates held
 	snapT: number | null;
+	buys: number; // crates to buy: AH prices are the average of buying that many (#466)
 }
 
 // The item IDs whose current AH price the page needs: crates and bundles.
@@ -119,7 +167,8 @@ export function crateFavor(o: Record<string, J>, name: string | null): Favor | n
 
 // Ranked as Crates.lua C.Ranked(): cost per Favor (crate + bundle) first, then fill-only cost per Favor, then
 // by name. Prices are the newer of snapshot and AH (reprice), so best and bestHeld are worked out again.
-export function crateList(data: J, snapT: number | null, prices: Map<number, AhPrice>): CrateList {
+// buys: crates to buy (#466): each crate and bundle costs the average of buying that many from the AH.
+export function crateList(data: J, snapT: number | null, prices: Map<number, AhPrice>, buys = 1): CrateList {
 	const list: Crate[] = arr(obj(obj(data)?.crates)?.list).flatMap((c) => {
 		const o = obj(c);
 		const id = num(o?.id);
@@ -132,13 +181,13 @@ export function crateList(data: J, snapT: number | null, prices: Map<number, AhP
 			const n = num(ob.n);
 			const bid = num(ob.id);
 			const how = str(ob.how);
-			const cost = reprice(num(ob.cost), how, snapT, bid !== null ? prices.get(bid) : undefined, n ?? 1);
+			const cost = reprice(num(ob.cost), how, snapT, bid !== null ? prices.get(bid) : undefined, n ?? 1, buys);
 			return [{ n, name: str(ob.name) ?? (bid !== null ? `Item ${bid}` : "Unknown item"), id: bid, cost, crafted: cost?.source === "snapshot" && how === "crafted", best: false }];
 		});
 		let fill: Bundle | null = null;
 		for (const b of bundles) if (b.cost && (!fill || b.cost.copper < fill.cost!.copper)) fill = b;
 		if (fill) fill.best = true;
-		const crate = reprice(num(o.crate), str(o.crateFrom), snapT, prices.get(id));
+		const crate = reprice(num(o.crate), str(o.crateFrom), snapT, prices.get(id), 1, buys);
 		const favor = crateFavor(o, name);
 		const fillCost = fill?.cost?.copper ?? null;
 		const total = crate && fillCost !== null ? crate.copper + fillCost : null;
@@ -170,7 +219,7 @@ export function crateList(data: J, snapT: number | null, prices: Map<number, AhP
 	});
 	let bestHeld: Crate | null = null;
 	for (const c of list) if (c.held > 0 && c.fillPerFavor !== null && (!bestHeld || c.fillPerFavor < bestHeld.fillPerFavor!)) bestHeld = c;
-	return { list, best: list[0]?.perFavor != null ? list[0].id : null, bestHeld: bestHeld?.id ?? null, snapT };
+	return { list, best: list[0]?.perFavor != null ? list[0].id : null, bestHeld: bestHeld?.id ?? null, snapT, buys };
 }
 
 // "15 Favor (measured, n=4)", "5 Favor (guide, beta)".

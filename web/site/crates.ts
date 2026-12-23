@@ -32,9 +32,29 @@ const st = {
 	q: "",
 	sel: null as number | null,
 	open: new Set<string>(),
+	buys: 10, // read from the browser below (readBuys)
 };
 
 const app = document.getElementById("app")!;
+
+// Crates to buy (#466): every AH price is the average of buying that many. Kept in this browser.
+const BUYS_KEY = "craftwise.crates.buys";
+const BUYS_DEFAULT = 10;
+const BUYS_MAX = 999;
+
+function clampBuys(v: number): number {
+	return Number.isFinite(v) ? Math.min(BUYS_MAX, Math.max(1, Math.round(v))) : BUYS_DEFAULT;
+}
+
+function readBuys(): number {
+	try {
+		const v = localStorage.getItem(BUYS_KEY);
+		return v === null ? BUYS_DEFAULT : clampBuys(Number(v));
+	} catch {
+		return BUYS_DEFAULT;
+	}
+}
+st.buys = readBuys();
 
 // ---- URL -------------------------------------------------------------------------------------------
 
@@ -68,15 +88,37 @@ function money(v: number | null): HTMLElement {
 	return moneyEl(v === null ? null : Math.round(v));
 }
 
+// What buying all of them from the price levels means, or "" for a single listing price.
+function bulkText(b: C.Bulk | undefined): string {
+	if (!b) return "";
+	const parts = [`average of buying ${n(b.need)} from the cheapest listing upward`];
+	if (b.short) parts.push(`the AH lists only ${n(b.listed)} of the ${n(b.need)} needed: the rest is counted at the dearest listed price, so the real cost is higher`);
+	else if (b.beyond) parts.push(`${n(b.beyond)} of the ${n(b.need)} needed are past the 8 cheapest price levels the site keeps: they are counted at the dearest of those, so the real cost is higher`);
+	return `, ${parts.join("; ")}`;
+}
+
+// The shown average is a lower bound: the AH lists fewer than needed, or the need goes past the stored levels.
+function lowBound(b: C.Bulk | undefined): boolean {
+	return !!b && (b.short || b.beyond > 0);
+}
+
 // Where a price comes from and how old it is: "Horde AH, 2 h ago" or "snapshot (crafted), 5 h ago".
 function priceSource(p: C.Priced | null, now: number): string {
 	if (!p) return "no price";
 	const when = p.t !== null ? `, ${age(now - p.t)}` : "";
-	return p.source === "ah" ? `Horde AH now${when}` : `snapshot: ${p.label}${when}`;
+	return p.source === "ah" ? `Horde AH now${bulkText(p.bulk)}${when}` : `snapshot: ${p.label}${when}`;
 }
 
+// s = the snapshot's price; ! = the price is a lower bound (lowBound). Every cell keeps the marker slot, so the
+// coins of a column line up whether a row has a marker or not.
 function pricedCell(p: C.Priced | null, now: number): HTMLElement {
-	return h("td", { class: "r wide-only", title: priceSource(p, now) }, money(p?.copper ?? null), p && p.source === "snapshot" ? h("span", { class: "cr-src hint", "aria-hidden": "true" }, "s") : null);
+	const mark =
+		p && p.source === "snapshot"
+			? [h("span", { class: "cr-src hint", "aria-hidden": "true" }, "s"), h("span", { class: "sr" }, "snapshot price")]
+			: lowBound(p?.bulk)
+				? [h("span", { class: "cr-src cr-few", "aria-hidden": "true" }, "!"), h("span", { class: "sr" }, "real cost higher: not enough listed at these prices")]
+				: [h("span", { class: "cr-src", "aria-hidden": "true" })];
+	return h("td", { class: "r wide-only", title: priceSource(p, now) }, money(p?.copper ?? null), mark);
 }
 
 function favorCell(f: C.Favor | null): HTMLElement {
@@ -221,8 +263,8 @@ function crateTable(list: C.Crate[], now: number): HTMLElement {
 				{},
 				th("Crate", "c-name"),
 				th("Cheapest Bundle", "wide-only"),
-				th("Bundle Cost", "r wide-only"),
-				th("Crate Price", "r wide-only"),
+				th("Bundle Cost", "r wide-only", `Average per bundle when buying ${n(st.buys)} crates' worth`),
+				th("Crate Price", "r wide-only", `Average per crate when buying ${n(st.buys)}`),
 				th("Total", "r wide-only"),
 				th("Favor", "r wide-only"),
 				th("Per Favor", "r", "Crate and cheapest bundle per Favor point"),
@@ -278,8 +320,9 @@ function renderDetail(): void {
 					),
 				),
 				h("p", { class: "addon" }, "Worked out"),
-				row("Crate", priceLine(c.crate)),
-				row("Cheapest bundle", money(c.fill?.cost?.copper ?? null)),
+				row("Crates to buy", n(st.buys)),
+				row("Crate, each", priceLine(c.crate)),
+				row("Cheapest bundle, each", money(c.fill?.cost?.copper ?? null)),
 				row("Total", money(c.total)),
 				row("Favor per crate", c.favor ? C.favorText(c.favor) : "not known yet (not measured, no guide value)"),
 				row("Cost per Favor", c.perFavor !== null ? money(c.perFavor) : "–"),
@@ -294,7 +337,7 @@ function renderDetail(): void {
 			h(
 				"p",
 				{ class: "cr-text" },
-				"Bundles come from each crate's tooltip as the addon read it. Prices are the Horde AH's current lowest where the site has a newer scan than the snapshot; otherwise the snapshot's own price (marked s), which may be a crafted cost from your recipes or a vendor price. Favor is what the tooltip states or what you gained when a crate left your bags (measured). Where neither was seen, the value published by guides from the beta is shown and labelled as such; it is not measured. The 15% chance of double Favor is not counted.",
+				"Bundles come from each crate's tooltip as the addon read it. Prices are for the crates to buy: each crate and bundle costs the average of buying that many from the Horde AH's cheapest listing upward, from the site's latest scan (! = the AH lists fewer than needed, or the need goes past the 8 cheapest price levels the site keeps, so the real cost is higher than shown); for one crate, or an item the site has no price levels of, the AH's lowest where the site's scan is newer than the snapshot; otherwise the snapshot's own price (marked s), which may be a crafted cost from your recipes or a vendor price. A vendor that sells an item only in limited stock is no source for many crates: the addon prices that item at the AH. Favor is what the tooltip states or what you gained when a crate left your bags (measured). Where neither was seen, the value published by guides from the beta is shown and labelled as such; it is not measured. The 15% chance of double Favor is not counted.",
 			),
 			guideNote(),
 		),
@@ -320,6 +363,23 @@ treeToggle.addEventListener("click", () => {
 	treeToggle.setAttribute("aria-expanded", String(open));
 	app.classList.toggle("tree-open", open);
 });
+const buysInput = h("input", { class: "winput num-in", id: "cr-buys", type: "number", min: 1, max: BUYS_MAX, step: 1, value: String(st.buys), inputmode: "numeric", "aria-describedby": "cr-price-note" }) as HTMLInputElement;
+buysInput.addEventListener("change", () => {
+	const typed = Number(buysInput.value);
+	if (buysInput.value.trim() === "" || !Number.isFinite(typed)) {
+		buysInput.value = String(st.buys); // an emptied field keeps the number it had
+		return;
+	}
+	st.buys = clampBuys(typed);
+	buysInput.value = String(st.buys);
+	try {
+		localStorage.setItem(BUYS_KEY, String(st.buys));
+	} catch {
+		// private mode: the number lasts for this page only
+	}
+	shape();
+	renderCrates();
+});
 searchInput.addEventListener("input", () => {
 	st.q = searchInput.value;
 	renderCrates();
@@ -331,7 +391,21 @@ favBtn.addEventListener("click", () => {
 	renderDetail();
 });
 
+// The filter row and the side box are rebuilt on every render; a control that had focus gets it back (with the
+// caret of the search box), so typing a number or a search and pressing Enter keeps the keyboard where it was.
 function renderCrates(): void {
+	const focused = document.activeElement;
+	const start = searchInput.selectionStart;
+	const end = searchInput.selectionEnd;
+	drawCrates();
+	if (focused === buysInput) buysInput.focus();
+	else if (focused === searchInput) {
+		searchInput.focus();
+		if (start !== null && end !== null) searchInput.setSelectionRange(start, end);
+	}
+}
+
+function drawCrates(): void {
 	const now = nowSeconds();
 	const list = shownCrates();
 	if (st.sel === null || !list.some((c) => c.id === st.sel)) st.sel = st.crates?.best ?? list[0]?.id ?? null;
@@ -370,15 +444,16 @@ function renderCrates(): void {
 			{ class: "filters" },
 			h("h2", { class: "res-title", id: "cr-res" }, title, " ", h("span", { class: "hint count" }, `${list.length}, cheapest Favor first`)),
 			h("span", { class: "grow" }),
+			h("label", { class: "cr-buys", for: "cr-buys", title: "Prices in the table are the average per crate and per bundle when you buy this many, from the cheapest AH listings upward." }, h("span", {}, "Crates to buy"), buysInput),
 			h("label", { class: "cr-check", for: "cr-priced" }, pricedBox, h("span", {}, "Only crates with a bundle price")),
 		),
 		h("div", { class: "inset" }, h("div", { class: "tscroll" }, crateTable(list, now))),
 		h(
 			"p",
-			{ class: "hint note" },
+			{ class: "hint note", id: "cr-price-note" },
 			st.pricesFailed
 				? "Current AH prices could not be read: every price is the snapshot's."
-				: `Prices: the Horde AH's current lowest (last scan ${scanAge ?? "unknown"}) where it is newer than the snapshot (${snapAge ?? "time unknown"}); s = the snapshot's price (hover a price for its source). Favor: measured or tooltip from your turn-ins; guide = published beta values, not measured.`,
+				: `Prices: each crate and bundle at the average of buying ${n(st.buys)} from the Horde AH's cheapest listing upward (last scan ${scanAge ?? "unknown"}; snapshot ${snapAge ?? "time unknown"}); s = the snapshot's price (a crafted or vendor cost, or no price levels on the site); ! = the AH lists fewer than needed, or the need goes past the 8 cheapest price levels the site keeps, so the real cost is higher than shown (hover a price for its source). Favor: measured or tooltip from your turn-ins; guide = published beta values, not measured.`,
 		),
 		detailBox,
 	);
@@ -556,7 +631,7 @@ function failed(text: string): void {
 function shape(): void {
 	const data = st.snapshot?.data ?? null;
 	const snapT = typeof (data as { t?: unknown } | null)?.t === "number" ? (data as { t: number }).t : (st.snapshot?.t ?? null);
-	st.crates = C.crateList(data, snapT, st.prices);
+	st.crates = C.crateList(data, snapT, st.prices, st.buys);
 	st.merchants = C.merchants(data, st.prices);
 	st.balance = C.favorBalance(data);
 }
@@ -575,7 +650,7 @@ async function loadPrices(): Promise<void> {
 			const b = await get<Browse>(`/api/browse?house=${encodeURIComponent(st.house.key)}&ids=${chunk.join(",")}`);
 			for (const it of b.items) {
 				st.items.set(it.id, { name: it.name, quality: it.quality });
-				if (it.current) st.prices.set(it.id, { t: it.current.t, min: it.current.min, listed: it.current.listed, typical: it.typical.status === "ok" ? it.typical.price : null });
+				if (it.current) st.prices.set(it.id, { t: it.current.t, min: it.current.min, listed: it.current.listed, typical: it.typical.status === "ok" ? it.typical.price : null, depth: it.depth?.tiers?.length ? { t: it.depth.t, total: it.depth.total, tiers: it.depth.tiers } : null });
 			}
 		} catch {
 			st.pricesFailed = true;
