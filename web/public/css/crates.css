@@ -21,6 +21,8 @@
 
 .cr-check { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
 .cr-check input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+.cr-buys { display: inline-flex; align-items: center; gap: 8px; margin-right: 16px; }
+.cr-buys input { width: 64px; text-align: right; }
 
 .tbl.cr-table { min-width: 940px; }
 .tbl.cr-table td.c-name { line-height: 17px; padding-top: 3px; padding-bottom: 3px; }
@@ -31,6 +33,7 @@
 [data-skin="velikopter"] .cr-tag { --fill: var(--tag-fill); --flap: var(--tag-flap); --cut: var(--cut-s); padding: 0 9px 0 7px; border: 0; } /* a paper tag (site.css section 3) */
 .cr-src { display: inline-block; width: 10px; margin-left: 2px; font-size: 11px; text-align: left; }
 .r .m + .cr-src { vertical-align: top; }
+.cr-few { color: var(--money-out); font-weight: bold; }
 .cr-how { font-size: 12.5px; }
 .cr-guide .cr-how { font-style: italic; }
 

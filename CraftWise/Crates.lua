@@ -578,12 +578,33 @@ function C.Evaluate(itemID, prices, index, carried)
 	return out
 end
 
+-- Crates are bought and filled by the dozen (4 to 40 units of a bundle item each), so a vendor price only stands
+-- when the vendor's stock is not limited: an item every recorded merchant sells in limited stock (Copper
+-- Modulator, 0 or 1 in stock) is priced at the AH, labelled so (#466). No AH price: no price, never the vendor's.
+function C.BulkPrices(prices)
+	local buy, memo = prices.buy, {}
+	prices.buy = function(itemID)
+		local v = memo[itemID]
+		if v == nil then
+			v = buy(itemID) or false
+			if v and v.source == "vendor" and ns.Merchant and ns.Merchant.LimitedOnly(itemID) then
+				local ah = ns.AuctionQuote(itemID)
+				v = ah and { copper = ah.copper, source = "auction", age = ah.age, thin = ah.thin, quote = ah, limitedVendor = true,
+					label = (ah.label or "AH") .. ", vendor stock limited" } or false
+			end
+			memo[itemID] = v
+		end
+		return v or nil
+	end
+	return prices
+end
+
 -- Every recorded crate, cheapest Favor first (crate bought + filled), then those only priced to fill,
 -- then the rest by name. Returns list, best (cheapest to buy and fill), bestHeld (cheapest to fill
 -- among the crates in the bags).
 function C.Ranked()
 	local list = {}
-	local prices = ns.ReagentPrices("profit", "ah")
+	local prices = C.BulkPrices(ns.ReagentPrices("profit", "ah"))
 	-- The name index (thousands of item IDs) is only built while a bundle name has no item ID yet.
 	local index
 	for _, rec in pairs(Store() or {}) do

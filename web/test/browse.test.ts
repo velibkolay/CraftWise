@@ -19,7 +19,7 @@ const H = encodeURIComponent(HORDE);
 interface BrowseBody {
 	today: number;
 	more: boolean;
-	items: { id: number; name: string | null; class: number | null; className: string | null; subclassName: string | null; sellPrice: number | null; current: { min: number } | null; typical: { status: string }; days: { day: number; src: string; typ: number | null }[] }[];
+	items: { id: number; name: string | null; class: number | null; className: string | null; subclassName: string | null; sellPrice: number | null; current: { min: number } | null; depth: { t: number; total: number | null; tiers: { price: number; qty: number }[] | null } | null; typical: { status: string }; days: { day: number; src: string; typ: number | null }[] }[];
 }
 
 beforeAll(async () => {
@@ -44,6 +44,7 @@ beforeAll(async () => {
 				item: "2589",
 				house: HORDE,
 				last: { t: t0, min: 150, qty: 300, listings: 4 },
+				raw: [{ t: t0, total: 300, listings: 4, tiers: [150, 20, 160, 280] }],
 				days: [day(10, 90), day(7, 100), day(1, 110), day(0, 120)],
 			},
 			{ item: "4306", house: HORDE, last: { t: t0, min: 900, qty: 20, listings: 2 } },
@@ -83,6 +84,9 @@ describe("browse", () => {
 		expect(body.items.map((i) => i.name)).toEqual(["Linen Cloth", "Silk Cloth"]);
 		const linen = body.items[0]!;
 		expect(linen.current).toMatchObject({ min: 150, qty: 300, listings: 4, listed: true });
+		// #466: the cheapest tiers of the latest scan, as on /api/items/<id>; none for an item without raw points
+		expect(linen.depth).toEqual({ t: t0, total: 300, tiers: [{ price: 150, qty: 20 }, { price: 160, qty: 280 }] });
+		expect(body.items[1]!.depth).toBeNull();
 		expect(linen.typical).toEqual({ status: "ok", price: 115, days: 2 }); // today-7 is outside the 3-day window
 		expect(linen.days.map((d) => d.day)).toEqual([today - 7, today - 1, today]);
 		expect(linen.days[0]).toEqual({ day: today - 7, src: "craftwise", lo: 95, typ: 100, hi: 120, qtyMax: 100 });
