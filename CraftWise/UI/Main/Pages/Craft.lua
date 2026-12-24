@@ -291,7 +291,7 @@ function CraftPage.Hero(rows, ctx)
 	local parts = {}
 	-- The recipe's skill colour in words: grey gives no skill-up (#412).
 	parts[#parts + 1] = h.color == "grey" and (Style.Hex("text3") .. L["no skill-up"] .. "|r") or MK.ColorWord(h.color)
-	local chance = MK.ChanceText(h.chance, h.chanceEstimate and "formula" or h.chanceKind)
+	local chance = MK.ChanceText(h.chance, h.chanceKind)
 	if chance then
 		parts[#parts + 1] = (L["skill-up %s"]):format(chance)
 	end

@@ -44,12 +44,12 @@ it("places a skill between the yellow and grey threshold in quarters", function(
 	eq(S(94, 95, 125), nil); eq(S(125, 95, 125), nil)
 end)
 
-it("estimates the chance: orange always, grey never, else own crafts, then all crafts at the same stage", function()
+it("the chance (#472): orange always, grey never, else the formula; own crafts only ride along", function()
 	local ns = setup()
 	local p, info = ns.Leveling.Chance(6702, 1, 100)
-	eq(info.kind, "recipe"); eq(info.n, 6); eq(p, 5 / 6)
+	eq(info.kind, "formula"); eq(info.n, 6); eq(info.ups, 5); eq(p, (125 - 100) / (125 - 95)) -- 5 of 6 own crafts do not replace it
 	p, info = ns.Leveling.Chance(3763, 2, 100)
-	eq(info.kind, "stage"); eq(info.n, 6); eq(p, 0.5)
+	eq(info.kind, "formula"); eq(info.n, 0); eq(info.allN, 6); eq(info.allUps, 3); eq(p, 0.5)
 	p, info = ns.Leveling.Chance(3763, 2, 84)
 	eq(info.kind, "orange"); eq(p, 1)
 	p, info = ns.Leveling.Chance(3756, 3, 100)
@@ -90,7 +90,7 @@ it("Make › Level up: sorted best first, chance bars, the maths in the tooltip"
 		f.scripts.OnLeave(f)
 	end
 	local murloc = Make.Frame(ns, "level", 6702)
-	eq(murloc.cwChance.text.text, "83%", "measured: white")
+	eq(murloc.cwChance.text.text, "83%", "formula figure, white")
 	eq(murloc.cwChance.track.width, 60)
 	assert(math.abs(murloc.cwChance.fill.width - 60 * 5 / 6) < 1e-6)
 	local r = murloc.elementData.row
@@ -107,7 +107,7 @@ it("Make › Level up: sorted best first, chance bars, the maths in the tooltip"
 	-- a measured hero that earns: the belt alone
 	local h = ns.Main.LevelPage.Hero({ r })
 	eq(h.name, "Murloc Scale Belt"); eq(h.figure, "+" .. ns.FormatCoins(90))
-	eq(h.chanceNote, "measured · 6 of your crafts")
+	eq(h.chanceNote, "formula · yellow and grey skill")
 	-- sort by every column without errors
 	for _, h in ipairs(list.headers) do
 		if h.col and h.col.sort then h.scripts.OnClick(h) end
@@ -122,12 +122,12 @@ it("Make › Level up: sorted best first, chance bars, the maths in the tooltip"
 		local row = fr.elementData.row
 		if row.chanceInfo and row.chanceInfo.kind == "formula" then
 			estimates = estimates + 1
-			assert(fr.cwChance.text.text:find("^~"), "an estimate carries ~")
-			eq(row.view.chanceColor, "text2")
+			assert(not fr.cwChance.text.text:find("~", 1, true), "no ~ on the formula (#472)")
+			eq(row.view.chanceColor, "text")
 		end
 	end
 	eq(estimates, 2)
-	eq(f.foot.left.text, "Chance: your own crafts at this colour; ~ marks the community formula while you have too few. Grey recipes are left out.")
+	eq(f.foot.left.text, "Chance: from the recipe's yellow and grey skill (orange 100%, grey 0%). Grey recipes are left out.")
 end)
 
 it("shows the chance next to each recipe in the game's profession window", function()
@@ -165,12 +165,12 @@ it("shows the chance next to each recipe in the game's profession window", funct
 	-- no records: formula estimate with ~
 	ns.db.skillups = {}
 	ns.Notify("SKILLUPS_CHANGED")
-	eq(ns.RecipeChanceLabels[murloc].text, "|cffA7AAA6~83%|r") -- (125 - 100) / (125 - 95)
+	eq(ns.RecipeChanceLabels[murloc].text, "|cffECEDEA83%|r") -- (125 - 100) / (125 - 95)
 	-- hover adds the source line
 	local lines = {}
 	GameTooltip.AddDoubleLine = function(_, l, r) lines[#lines + 1] = l .. "=" .. r end
 	events["Professions.RecipeListOnEnter"](murloc, murlocNode:GetData())
-	assert(table.concat(lines, ";"):find("skill%-up chance=.*~83%%"), table.concat(lines, ";"))
+	assert(table.concat(lines, ";"):find("skill%-up chance=.*83%%"), table.concat(lines, ";"))
 end)
 
 -- Issue #44: the stage and colour pools are per profession.
@@ -183,9 +183,9 @@ it("pools crafts per profession: Cooking crafts don't change a Leatherworking ch
 	ns.db.skillups[5556] = { [100] = { n = 40, ups = 40, d = 2 } }
 	ns.Notify("SKILLUPS_CHANGED")
 	local p, info = ns.Leveling.Chance(3763, 2, 100, ns.Leveling.Pools())
-	eq(info.kind, "stage"); eq(info.n, 6); eq(p, 0.5) -- Leatherworking only: 3 of 6
+	eq(info.kind, "formula"); eq(info.allN, 6); eq(p, 0.5) -- Leatherworking only: 3 of 6 shown, Cooking left out
 	local pc, infoC = ns.Leveling.Chance(5555, 2, 100, ns.Leveling.Pools())
-	eq(infoC.kind, "recipe"); eq(pc, 1) -- Cooking's own rate
+	eq(infoC.kind, "formula"); eq(infoC.n, 40); eq(pc, 0.5) -- the formula; Cooking's own 40 of 40 only shown
 	-- colour pool is per profession too
 	ns.db.skillups[99998] = { [100] = { n = 6, ups = 3, d = 2 } }
 	ns.RecipeData[99998] = { skillLine = 185 }
@@ -258,4 +258,63 @@ it("sorts the Level up list by the ranking, reversed on a second click, rows wit
 		.. "Cooked Glossy Mightfish,Monster Omelet,No Price")
 	rows = P.SortRows(cookingRows(), "chance", false)
 	eq(rows[1].name, "Tasty Lion Steak")
+end)
+
+-- #472: the formula decides; own crafts and the cap
+it("Runecloth Shoulders at 296: the formula gives 30%, 2 of 13 own crafts are only shown", function()
+	local ns = setup()
+	ns.Thresholds[7001] = { 275, 305 } -- (305 - 296) / 30 = 30%
+	ns.RecipeData[7001] = { skillLine = 165 }
+	ns.db.skillups[7001] = { [296] = { n = 13, ups = 2, d = 1 } }
+	ns.Notify("SKILLUPS_CHANGED")
+	local p, info = ns.Leveling.Chance(7001, 1, 296, ns.Leveling.Pools())
+	eq(info.kind, "formula"); assert(math.abs(p - 0.3) < 1e-9, p)
+	eq(info.n, 13); eq(info.ups, 2)
+end)
+
+it("pools skip saved entries at 75/150/225/300 unless the cap was checked; totals stay", function()
+	local ns = setup()
+	ns.Thresholds[7002] = { 200, 260 }
+	ns.RecipeData[7002] = { skillLine = 165 }
+	ns.db.skillups[7002] = {
+		[225] = { n = 331, ups = 0, d = 1 }, -- saved before the check: may be at the cap
+		[226] = { n = 10, ups = 6, d = 1 },
+	}
+	local pools = ns.Leveling.Pools()
+	local stage225, stage230 = ns.Leveling.Stage(225, 200, 260), ns.Leveling.Stage(226, 200, 260)
+	eq(stage225, stage230)
+	local pool = pools.recipeStage["7002:" .. stage230]
+	eq(pool.n, 10); eq(pool.ups, 6, "the 225 entry is left out")
+	eq(select(1, ns.SkillUpStats(7002)), 341, "SkillUpStats still counts everything")
+	eq(ns.db.skillups[7002][225].n, 331, "nothing deleted")
+	-- recorded after the change, the cap checked: counts
+	ns.db.skillups[7002][225].c = { n = 4, ups = 3 }
+	pool = ns.Leveling.Pools().recipeStage["7002:" .. stage230]
+	eq(pool.n, 14); eq(pool.ups, 9)
+end)
+
+it("colour pool for recipes without thresholds is unchanged", function()
+	local ns = setup()
+	local p, info = ns.Leveling.Chance(99998, 1, 100)
+	eq(info.kind, "color"); eq(p, 5 / 6)
+end)
+
+it("Working Overtime in the tooltip text only: unreadable, 0 and 5 ranks; the figure stays the base chance", function()
+	local ns = setup()
+	local L = ns.Leveling
+	C_Traits = nil
+	eq(L.OvertimeText(0.5), nil, "unreadable")
+	C_Traits = { GetConfigIDByTreeID = function() return 7 end, GetNodeInfo = function() return { currentRank = 0 } end }
+	eq(L.OvertimeText(0.5), nil, "nothing spent")
+	C_Traits = { GetConfigIDByTreeID = function() return 7 end, GetNodeInfo = function() return { currentRank = 5 } end }
+	eq(L.OvertimeText(0.3), "With Working Overtime 5/5: about 36% (estimate)")
+	eq(L.OvertimeText(0.95), "With Working Overtime 5/5: about 100% (estimate)", "capped at 100%")
+	local p = L.Chance(6702, 1, 100, L.Pools())
+	eq(p, (125 - 100) / (125 - 95), "the chance itself ignores the rank")
+	-- ranking and plans read Leveling.Chance only
+	local rows = ns.LevelingRows(165)
+	for _, r in ipairs(rows) do
+		if r.recipeID == 6702 then eq(r.chance, p) end
+	end
+	C_Traits = nil
 end)

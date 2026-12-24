@@ -42,12 +42,12 @@ it("best craft: a tie goes to the name, nothing short gives an empty list, reaso
 	eq(none, nil); eq(why, "no known recipe has a price yet")
 end)
 
-it("best craft: the chance comes from Leveling.Chance, formula marked as an estimate", function()
+it("best craft: the chance comes from Leveling.Chance, the formula is no estimate (#472)", function()
 	local ns = Load()
 	ns.Thresholds = { [6702] = { 95, 125 } }
 	local rows = { { recipeID = 6702, name = "Belt", status = "known", profit = 1, difficulty = 1, reagents = {} } }
 	local hero = ns.HeroCards.BestCraft(rows, { skill = 110, counter = Counter({}) })
-	eq(hero.chanceKind, "formula"); eq(hero.chanceEstimate, true); eq(hero.chance, (125 - 110) / (125 - 95))
+	eq(hero.chanceKind, "formula"); eq(hero.chanceEstimate, false); eq(hero.chance, (125 - 110) / (125 - 95))
 	hero = ns.HeroCards.BestCraft(rows, { skill = 90, counter = Counter({}) })
 	eq(hero.chanceKind, "orange"); eq(hero.chance, 1); eq(hero.chanceEstimate, false)
 end)
@@ -64,7 +64,7 @@ it("best skill-up: fewest crafts per point first (#364), rows without the figure
 	eq(hero.chanceEstimate, false); eq(hero.chance, 0.5)
 	hero = ns.HeroCards.BestSkillUp({ rows[1], rows[2], rows[3], { recipeID = 4, name = "Earner too", perPoint = -24,
 		chance = 0.5, chanceInfo = { kind = "formula" }, cost = 10, saleValue = 22, net = -12, craftsPerPoint = 2 } })
-	eq(hero.recipeID, 4, "same chance: the one that earns"); eq(hero.earns, true); eq(hero.chanceEstimate, true)
+	eq(hero.recipeID, 4, "same chance: the one that earns"); eq(hero.earns, true); eq(hero.chanceEstimate, false)
 	eq(rows[1].recipeID, 1, "the caller's list keeps its order")
 	local none, why = ns.HeroCards.BestSkillUp({ rows[3] })
 	eq(none, nil); eq(why, "no recipe has a price and a chance yet")

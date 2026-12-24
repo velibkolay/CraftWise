@@ -18,7 +18,7 @@ local function ByName(a, b)
 	return (a.recipeID or 0) < (b.recipeID or 0)
 end
 
--- Skill-up chance for the card: p (nil without a chance or when 0), kind, estimate (the formula, "~").
+-- Skill-up chance for the card: p (nil without a chance or when 0), kind, estimate (always false since #472: the formula is no estimate).
 local function ChanceOf(row, opts)
 	if not (ns.Leveling and row.recipeID) then
 		return nil
@@ -31,7 +31,7 @@ local function ChanceOf(row, opts)
 	if not p or p <= 0 then
 		return nil, info and info.kind
 	end
-	return p, info.kind, info.kind == "formula"
+	return p, info.kind, false
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -47,7 +47,7 @@ end
 --   color          skill-up colour word ("orange" | "yellow" | "green" | "grey") or nil,
 --   profit, cost, sale     copper; the rail runs cost (grey) then profit (white) along sale,
 --   sellSource, sellLabel, thin, oldestAge   how the sale price was found,
---   chance (0..1, nil when none), chanceKind, chanceEstimate (true = formula, show "~"),
+--   chance (0..1, nil when none), chanceKind, chanceEstimate (always false, #472),
 --   short          { { itemID, quantity (per craft), have, missing } } reagents the holdings lack
 --                  for one craft, in reagent order; empty when nothing is short,
 --   candidates     how many known, priced recipes were compared,
@@ -109,7 +109,7 @@ end
 -- The Level up list's default order (ns.Leveling.Better, #364): fewest crafts per point (highest chance)
 -- first, then the net per craft (most earned, else least spent); rows without a per skill-up figure last.
 -- The hero is the first row that has the figure. Returns {
---   recipeID, name, icon, color, chance (0..1), chanceKind, chanceEstimate (true = formula, "~"),
+--   recipeID, name, icon, color, chance (0..1), chanceKind, chanceEstimate (always false, #472),
 --   perPoint (copper per skill-up, negative = earns), craftsPerPoint, earns (bool),
 --   cost, sale, saleSource, net (cost - sale per craft),
 -- } or nil, reason.
@@ -129,7 +129,7 @@ function Hero.BestSkillUp(rows)
 	local info = best.chanceInfo or {}
 	return {
 		recipeID = best.recipeID, name = best.name, icon = best.icon, color = best.skillColor,
-		chance = best.chance, chanceKind = info.kind, chanceEstimate = info.kind == "formula",
+		chance = best.chance, chanceKind = info.kind, chanceEstimate = false,
 		perPoint = best.perPoint, craftsPerPoint = best.craftsPerPoint, earns = best.perPoint < 0,
 		cost = best.cost, sale = best.saleValue, saleSource = best.saleSource, net = best.net,
 	}

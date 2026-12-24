@@ -624,7 +624,14 @@ function MK.ShowRecipeTooltip(owner, r, view)
 	GameTooltip:Show()
 end
 
-local STAGE_TEXT = { "1st quarter after yellow", "2nd quarter", "3rd quarter", "last quarter before grey" }
+-- "With Working Overtime 3/5: about 45% (estimate)": only with the talent spent and a formula chance (yellow or
+-- green). The figure, the ranking and the plans keep the base chance (#472).
+function MK.AddOvertimeLine(p)
+	local text = ns.Leveling.OvertimeText(p)
+	if text then
+		Note("  " .. text, true)
+	end
+end
 
 -- Level up: the chance of a skill point and how it was found, one craft's money, per skill-up.
 function MK.ShowLevelTooltip(owner, r, skill)
@@ -641,31 +648,20 @@ function MK.ShowLevelTooltip(owner, r, skill)
 	end
 	if info.kind == "orange" then
 		GameTooltip:AddLine("  Orange: every craft gives a point (100%).", 0.9, 0.9, 0.9, true)
-	elseif info.kind == "recipe" then
-		GameTooltip:AddLine(("  Your %d crafts of this recipe in the %s: %d points = %d%%."):format(info.n, STAGE_TEXT[info.stage],
-			info.ups, math.floor(r.chance * 100 + 0.5)), 0.9, 0.9, 0.9, true)
-	elseif info.kind == "stage" then
-		GameTooltip:AddLine(("  Your %d crafts of all recipes of this profession in the %s (between their yellow and grey skill): %d points = %d%%."):format(
-			info.n, STAGE_TEXT[info.stage], info.ups, math.floor(r.chance * 100 + 0.5)), 0.9, 0.9, 0.9, true)
-		Note(("  This recipe gets its own rate after %d crafts in this stage."):format(ns.Leveling.MIN_CRAFTS), true)
 	elseif info.kind == "color" then
 		GameTooltip:AddLine(("  No yellow/grey thresholds for this recipe: your %d %s crafts gave %d points = %d%%."):format(
 			info.n, info.color == 1 and "yellow" or "green", info.ups, math.floor(r.chance * 100 + 0.5)), 0.9, 0.9, 0.9, true)
 	elseif info.kind == "formula" then
-		GameTooltip:AddLine(("  Estimate: (grey - skill) / (grey - yellow) = (%d - %d) / (%d - %d) = %d%%."):format(
+		GameTooltip:AddLine(("  Formula: (grey - skill) / (grey - yellow) = (%d - %d) / (%d - %d) = %d%%."):format(
 			info.grey, info.skill, info.grey, info.yellow, math.floor(r.chance * 100 + 0.5)), 0.9, 0.9, 0.9, true)
-		Note("  Community formula (SkillUp Forever, Skillet), not official. Your own crafts replace it: "
-			.. ("%d crafts of any recipe of this profession in this stage so far, %d needed."):format(info.n or 0, ns.Leveling.MIN_CRAFTS), true)
-	else
-		Warn(("  Not enough crafts recorded yet (%d, need %d), and no yellow/grey thresholds for an estimate."):format(
-			info.n or 0, ns.Leveling.MIN_CRAFTS), true)
-	end
-	-- The formula next to a measured rate, as a reference.
-	if info.kind == "recipe" or info.kind == "stage" then
-		local est = ns.Leveling.Formula(skill, r.thresholdYellow, r.thresholdGrey)
-		if est then
-			Note(("  For reference, the community formula says %d%%."):format(math.floor(est * 100 + 0.5)), true)
+		Note("  Formula from the recipe's yellow and grey skill, matches 1,973 recorded crafts.", true)
+		if (info.n or 0) > 0 then
+			Note(("  Your crafts here: %d of %d."):format(info.ups or 0, info.n), true)
 		end
+		MK.AddOvertimeLine(r.chance)
+	else
+		Warn(("  Not enough crafts recorded yet (%d, need %d), and no yellow/grey thresholds for a formula."):format(
+			info.n or 0, ns.Leveling.MIN_CRAFTS), true)
 	end
 	GameTooltip:AddLine(" ")
 	Heading("One craft", Muted(MK.CostBasisText("level")))
