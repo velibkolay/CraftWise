@@ -1,7 +1,7 @@
 -- Main window, Make › Level up (#154; spec in #150 "Make", board "Make › Level up"): which known recipe
 -- gets the next skill point for the least money. Rows from ns.LevelingRows (grey recipes are left out;
--- the footer says so). Columns: Recipe, Chance (60 unit bar + percent; white), Cost, Sale, Net/craft, Per skill-up. Sort (ns.Leveling.Better, #364): fewest
--- crafts per point (highest chance) first, then the net per craft (most earned, else least spent); the
+-- the footer says so). Columns: Recipe, Chance (60 unit bar + percent; white), Cost, Sale, Net/craft, Per skill-up. Sort (ns.Leveling.Better, #364, #472): rows without a
+-- spell cooldown first; earning rows (highest chance, then the most earned) before costing ones (cheapest per point); the
 -- Per skill-up header sorts by that order (again to reverse it). Hero = the first row with its chance and per skill-up figure
 -- (ns.HeroCards.BestSkillUp). Money that earns shows "+", money it costs "−" in C.danger.
 local _, ns = ...

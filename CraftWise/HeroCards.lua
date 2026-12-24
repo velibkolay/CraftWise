@@ -107,7 +107,7 @@ end
 
 -- rows: ns.LevelingRows(professionID) (grey recipes are already left out).
 -- The Level up list's default order (ns.Leveling.Better, #364, #472): rows that earn or cost nothing first
--- (highest chance, then the most earned), then the ones that cost money by cost per point; rows without a
+-- (highest chance, then the most earned), then the ones that cost money by cost per point; spell-cooldown recipes after all others; rows without a
 -- per skill-up figure last.
 -- The hero is the first row that has the figure. Returns {
 --   recipeID, name, icon, color, chance (0..1), chanceKind, chanceEstimate (always false, #472),

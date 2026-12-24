@@ -1,5 +1,5 @@
 -- Skill-up chance next to every recipe in the game's profession window (issue #15).
--- Same numbers as the Level view (Leveling.lua): measured rates from your recorded crafts in C.text
+-- Same numbers as the Level view (Leveling.lua): the formula from the recipe's yellow and grey skill, in C.text
 -- (white), the formula figure like any other (no "~", #472). Grey and unlearned recipes show
 -- nothing. No green or orange: green collides with the difficulty colour, orange means "live".
 -- Hooks the recipe list's ScrollBox (Blizzard_Professions, loaded on demand) and only adds its own

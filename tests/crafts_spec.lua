@@ -138,6 +138,10 @@ it("Working Overtime rank: nil when unreadable, 0 when nothing is spent, up to 5
 	eq(ns.WorkingOvertimeRank(), nil, "odd value")
 	C_Traits = { GetConfigIDByTreeID = function() return 7 end, GetNodeInfo = function() return { currentRank = 0 } end }
 	eq(ns.WorkingOvertimeRank(), 0)
+	C_Traits = { GetConfigIDByTreeID = function() return 7 end, GetNodeInfo = function() return { activeRank = 2, currentRank = 4 } end }
+	eq(ns.WorkingOvertimeRank(), 2, "activeRank first")
+	C_Traits = { GetConfigIDByTreeID = function() return 7 end, GetNodeInfo = function() return { activeRank = "x", currentRank = 4 } end }
+	eq(ns.WorkingOvertimeRank(), 4, "an odd activeRank falls back to currentRank")
 	C_Traits = { GetConfigIDByTreeID = function() return 7 end, GetNodeInfo = function() return { currentRank = 5 } end }
 	eq(ns.WorkingOvertimeRank(), 5)
 	issecretvalue = function() return true end

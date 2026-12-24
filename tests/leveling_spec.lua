@@ -49,7 +49,7 @@ it("the chance (#472): orange always, grey never, else the formula; own crafts o
 	local p, info = ns.Leveling.Chance(6702, 1, 100)
 	eq(info.kind, "formula"); eq(info.n, 6); eq(info.ups, 5); eq(p, (125 - 100) / (125 - 95)) -- 5 of 6 own crafts do not replace it
 	p, info = ns.Leveling.Chance(3763, 2, 100)
-	eq(info.kind, "formula"); eq(info.n, 0); eq(info.allN, 6); eq(info.allUps, 3); eq(p, 0.5)
+	eq(info.kind, "formula"); eq(info.n, 0); eq(p, 0.5)
 	p, info = ns.Leveling.Chance(3763, 2, 84)
 	eq(info.kind, "orange"); eq(p, 1)
 	p, info = ns.Leveling.Chance(3756, 3, 100)
@@ -183,7 +183,7 @@ it("pools crafts per profession: Cooking crafts don't change a Leatherworking ch
 	ns.db.skillups[5556] = { [100] = { n = 40, ups = 40, d = 2 } }
 	ns.Notify("SKILLUPS_CHANGED")
 	local p, info = ns.Leveling.Chance(3763, 2, 100, ns.Leveling.Pools())
-	eq(info.kind, "formula"); eq(info.allN, 6); eq(p, 0.5) -- Leatherworking only: 3 of 6 shown, Cooking left out
+	eq(info.kind, "formula"); eq(info.n, 0); eq(p, 0.5) -- Leatherworking only: 3 of 6 shown, Cooking left out
 	local pc, infoC = ns.Leveling.Chance(5555, 2, 100, ns.Leveling.Pools())
 	eq(infoC.kind, "formula"); eq(infoC.n, 40); eq(pc, 0.5) -- the formula; Cooking's own 40 of 40 only shown
 	-- colour pool is per profession too
@@ -332,4 +332,18 @@ it("a costing recipe ranks by cost per point: a 30% recipe at 2g a craft beats a
 	rows = { cheap, { name = "Same", chance = 0.5, net = G, perPoint = 2 * G / 0.3 } }
 	table.sort(rows, ns.Leveling.Better)
 	eq(rows[1].name, "Same", "equal cost per point: the higher chance")
+end)
+
+it("a spell-cooldown recipe ranks after every row without one, before rows without a figure; the hero skips it (#472)", function()
+	local ns = setup()
+	local G = 10000
+	local cd = { recipeID = 1, name = "Mooncloth", chance = 0.13, net = -36 * G, perPoint = -36 * G / 0.13, cooldown = { kind = "spell" } }
+	local costing = { recipeID = 2, name = "Costs", chance = 0.5, net = 100, perPoint = 200 }
+	local item = { recipeID = 3, name = "Mooncloth Bag", chance = 0.4, net = -50, perPoint = -125, cooldown = { kind = "item" } }
+	local nofig = { recipeID = 4, name = "No Price", chance = 1 }
+	local rows = { cd, nofig, costing, item }
+	table.sort(rows, ns.Leveling.Better)
+	eq(names(rows), "Mooncloth Bag,Costs,Mooncloth,No Price")
+	eq(ns.HeroCards.BestSkillUp({ cd, costing }).name, "Costs")
+	eq(ns.HeroCards.BestSkillUp({ cd, nofig }).name, "Mooncloth", "the hero when it is the only priced row")
 end)

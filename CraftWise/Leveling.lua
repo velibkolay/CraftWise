@@ -15,7 +15,9 @@
 -- craft. Money is never multiplied by crafts per point there: net / p grows as the chance falls, so a
 -- near-grey recipe needing 8 crafts per point would beat an orange one that gives a point on every craft.
 -- Then the recipes that cost money: the lowest cost per point (net / p) first, then the higher chance.
--- "Per point" stays as a figure. Nothing is guessed: a recipe without a chance or without reagent
+-- A recipe with a spell cooldown (Mooncloth: one craft in days) can't level anything, so its row, with a figure,
+-- ranks after every row without a cooldown (and before rows without a figure); among themselves the order
+-- above applies. "Per point" stays as a figure. Nothing is guessed: a recipe without a chance or without reagent
 -- prices is listed last with the reason.
 local _, ns = ...
 
@@ -95,7 +97,7 @@ end)
 --   color:  all your crafts of the same profession at the same client colour (recipes without thresholds)
 --   formula: with thresholds, always (grey - skill) / (grey - yellow) (SkillUp Forever's approach; Veli
 --            2026-12-24, #472, replacing the 2026-10-05 choice that own crafts replace it: it matches 1,973
---            recorded crafts). info.n/ups (this recipe) and allN/allUps (the profession) are the own crafts
+--            recorded crafts). info.n/ups (this recipe) are the own crafts
 --            at that stage, for display only.
 function Leveling.Formula(skill, yellow, grey)
 	if not (skill and yellow and grey) or grey <= yellow or skill < yellow or skill >= grey then
@@ -120,8 +122,7 @@ function Leveling.Chance(recipeID, difficulty, skill, pools)
 		local all = line and pools.stage[line .. ":" .. stage]
 		return Leveling.Formula(skill, yellow, grey), { kind = "formula", stage = stage,
 			skill = skill, yellow = yellow, grey = grey,
-			n = own and own.n or 0, ups = own and own.ups or 0,
-			allN = all and all.n or 0, allUps = all and all.ups or 0 }
+			n = own and own.n or 0, ups = own and own.ups or 0 }
 	end
 	if difficulty == 0 then
 		return 1, { kind = "orange" }
@@ -190,11 +191,12 @@ end
 
 -- The Level up order (#364, changed 2026-12-24 by Veli, #472): true when row a ranks before row b.
 --   1. rows with a "per point" figure before rows without one
---   2. rows that earn or cost nothing (net <= 0) before rows that cost money
---   3. earning rows: higher chance first (whole percent, as the Chance column shows it), then the most
+--   2. rows without a spell cooldown before rows with one (the plan leaves those out too)
+--   3. rows that earn or cost nothing (net <= 0) before rows that cost money
+--   4. earning rows: higher chance first (whole percent, as the Chance column shows it), then the most
 --      earned per craft
---   4. costing rows: lowest net / chance (cost per point) first, then the higher chance
---   5. name
+--   5. costing rows: lowest net / chance (cost per point) first, then the higher chance
+--   6. name
 local function Percent(p)
 	return math.floor((p or 0) * 100 + 0.5)
 end
@@ -205,6 +207,11 @@ function Leveling.Better(a, b)
 		return pa ~= nil
 	end
 	if pa ~= nil then
+		local cda = a.cooldown and a.cooldown.kind == "spell" or false
+		local cdb = b.cooldown and b.cooldown.kind == "spell" or false
+		if cda ~= cdb then
+			return cdb
+		end
 		local ea, eb = (a.net or 0) <= 0, (b.net or 0) <= 0
 		if ea ~= eb then
 			return ea

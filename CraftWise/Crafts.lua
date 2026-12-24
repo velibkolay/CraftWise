@@ -695,11 +695,14 @@ function ns.WorkingOvertimeRank()
 	if not ok2 or type(node) ~= "table" then
 		return nil
 	end
-	local rank = node.currentRank
-	if type(rank) ~= "number" or Secret(rank) or rank < 0 then
-		return nil
+	-- activeRank first, then currentRank, as SkillUp Forever does; each must be a plain number
+	for _, key in ipairs({ "activeRank", "currentRank" }) do
+		local rank = node[key]
+		if type(rank) == "number" and not Secret(rank) and rank >= 0 then
+			return math.min(rank, WO_MAX)
+		end
 	end
-	return math.min(rank, WO_MAX)
+	return nil
 end
 
 local function RecipeOwner(recipeID)
