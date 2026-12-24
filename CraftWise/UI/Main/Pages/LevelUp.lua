@@ -1,8 +1,7 @@
 -- Main window, Make › Level up (#154; spec in #150 "Make", board "Make › Level up"): which known recipe
 -- gets the next skill point for the least money. Rows from ns.LevelingRows (grey recipes are left out;
--- the footer says so). Columns: Recipe, Chance (60 unit bar + percent; white when measured, grey with "~"
--- for the community formula), Cost, Sale, Net/craft, Per skill-up. Sort (ns.Leveling.Better, #364): fewest
--- crafts per point (highest chance) first, then the net per craft (most earned, else least spent); the
+-- the footer says so). Columns: Recipe, Chance (60 unit bar + percent; white), Cost, Sale, Net/craft, Per skill-up. Sort (ns.Leveling.Better, #364, #472): rows without a
+-- spell cooldown first; earning rows (highest chance, then the most earned) before costing ones (cheapest per point); the
 -- Per skill-up header sorts by that order (again to reverse it). Hero = the first row with its chance and per skill-up figure
 -- (ns.HeroCards.BestSkillUp). Money that earns shows "+", money it costs "−" in C.danger.
 local _, ns = ...
@@ -52,14 +51,14 @@ local function IndexOf(columns, key)
 	end
 end
 
--- "measured · 12 of your crafts", "estimate · community formula", "orange · every craft".
+-- "measured · 12 of your crafts", "yellow at 140, grey at 165", "orange · every craft".
 function LevelPage.ChanceNote(info)
 	info = info or {}
 	if info.kind == "orange" then
 		return L["orange · every craft gives a point"]
 	elseif info.kind == "formula" then
-		return L["estimate · community formula"]
-	elseif info.n then
+		return info.yellow and info.grey and (L["yellow at %d, grey at %d"]):format(info.yellow, info.grey) or nil
+	elseif info.kind == "color" and info.n then
 		return (L["measured · %d of your crafts"]):format(info.n)
 	end
 	return nil
@@ -72,7 +71,7 @@ function LevelPage.View(r, ctx)
 	view.chanceText, view.chanceColor = MK.ChanceText(r.chance, info.kind)
 	if not view.chanceText then
 		view.chanceText, view.chanceColor = L["no data"], "text3"
-		t.chance = { L["No chance yet"], (L["Not enough crafts recorded yet (%d, need %d), and no yellow/grey thresholds for an estimate."])
+		t.chance = { L["No chance yet"], (L["This recipe's yellow and grey skill are unknown, and only %d of the %d crafts needed are recorded."])
 			:format(info.n or 0, ns.Leveling.MIN_CRAFTS) }
 	end
 	if r.costComplete then
@@ -116,7 +115,7 @@ function LevelPage.View(r, ctx)
 	return MK.Attach(r, view)
 end
 
--- The chance cell: a 60 unit bar (white measured, grey estimate) and the percent after it.
+-- The chance cell: a 60 unit bar and the percent after it.
 local function DrawChance(b, r, ctx)
 	local pos = MK.ColumnAt(LevelPage.Columns(), CHANCE_COLUMN, ctx)
 	if not b.cwChance then
@@ -135,8 +134,7 @@ local function DrawChance(b, r, ctx)
 	ch.fill:ClearAllPoints()
 	ch.fill:SetPoint("LEFT", ch.track, "LEFT", 0, 0)
 	ch.fill:SetSize(math.max(CHANCE_BAR * math.min(p, 1), 0.01), 6)
-	local estimate = r.chanceInfo and r.chanceInfo.kind == "formula"
-	local fc = estimate and C.text3 or C.text
+	local fc = C.text
 	ch.fill:SetVertexColor(fc[1], fc[2], fc[3], 1)
 	ch.fill:SetShown(p > 0)
 	ch.text:ClearAllPoints()
@@ -147,7 +145,7 @@ local function DrawChance(b, r, ctx)
 end
 
 local SORT_NOTES = {
-	perSkill = L["fewest crafts per point first, then net per craft"],
+	perSkill = L["earning recipes by chance, then the rest by cost per point, cooldowns last"],
 	name = L["by name"], chance = L["by chance"], cost = L["by cost"], saleValue = L["by sale"], netEarn = L["by net per craft"],
 }
 
@@ -232,7 +230,7 @@ local function DrawHero(slot, hero)
 	frame.pct:SetTextColor(tc[1], tc[2], tc[3], 1)
 	local width = frame.barWidth or 300
 	frame.fill:SetSize(math.max(width * math.min(h.chance or 0, 1), 0.01), 8)
-	local fc = h.chanceEstimate and C.text3 or C.text
+	local fc = C.text
 	frame.fill:SetVertexColor(fc[1], fc[2], fc[3], 1)
 	frame.note:SetText(hero.chanceNote or "")
 end
@@ -245,7 +243,6 @@ function LevelPage.Model(ctx)
 		values[i] = r.perSkill
 	end
 	ctx.railMax = Style.SharedScale(values)
-	local crafts = ns.CraftsRecorded and ns.CraftsRecorded() or 0
 	return {
 		rows = rows,
 		hero = LevelPage.Hero(rows),
@@ -254,8 +251,8 @@ function LevelPage.Model(ctx)
 		listNote = MK.SortNote(M.Page("level"), SORT_NOTES)
 			.. (M.IsDocked(ctx) and (" · " .. L["Sale: AH after cut when it passes your AH rule, else vendor"]) or ""),
 		empty = L["No known recipe at your skill gives skill-ups. Learn new ones on the Learn page."],
-		footer = L["Chance: your own crafts at this colour; ~ marks the community formula while you have too few. Grey recipes are left out."],
-		footerRight = MK.BasisNote("level", rows) .. " · " .. (L["%d crafts recorded"]):format(crafts),
+		footer = L["Chance: 100% until the recipe turns yellow, then it falls to 0% at grey. Grey recipes are left out."],
+		footerRight = MK.BasisNote("level", rows),
 	}
 end
 
@@ -355,10 +352,10 @@ local function Range(a, b)
 	return a == b and tostring(a) or (a .. "-" .. b)
 end
 
--- "55-100%" (lowest to highest chance of the step), "~" when the community formula gave one.
+-- "55-100%" (lowest to highest chance of the step).
 function PlanPage.ChanceText(st)
 	local lo, hi = math.floor(st.chanceLow * 100 + 0.5), math.floor(st.chanceHigh * 100 + 0.5)
-	return (st.estimate and "~" or "") .. Range(lo, hi) .. "%"
+	return Range(lo, hi) .. "%"
 end
 
 local KIND_WORDS = { trainer = L["Trainer"], vendor = L["Vendor"], auction = L["AH"] }
@@ -432,10 +429,7 @@ function PlanPage.View(st, ctx)
 	end
 	c.skill, k.skill = Range(st.from, st.to), "text"
 	t.skill = { L["Skill"], (L["From %d to %d. Yellow at %d, grey at %d."]):format(st.from, st.to, st.yellow, st.grey) }
-	c.chance, k.chance = PlanPage.ChanceText(st), st.estimate and "text2" or "text"
-	if st.estimate then
-		t.chance = { L["Chance"], L["~ marks the community formula: you have too few crafts of this recipe at this colour."] }
-	end
+	c.chance, k.chance = PlanPage.ChanceText(st), "text"
 	c.crafts, k.crafts = tostring(st.crafts), "text"
 	if st.learn then
 		c.learn, k.learn = PlanPage.LearnText(st.learn), "text"
@@ -586,7 +580,7 @@ function PlanPage.Model(ctx)
 		listTitle = docked and (L["%d steps"]):format(#plan.steps) or (L["%d steps to %d"]):format(#plan.steps, plan.reached),
 		listNote = not docked and PlanPage.ListNote(plan) or nil,
 		empty = L["Nothing to plan: no recipe gives a point between your skill and the target."],
-		footer = L["Each point: the lowest (mats - sale) / chance, plus 1/6 of the learn fee. Mats you have count at AH value."],
+		footer = L["Each point: best earner, else lowest cost per point, plus 1/6 of the learn fee. Own mats count at AH value."],
 		footerRight = table.concat(right, " · "),
 	}
 end

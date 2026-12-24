@@ -25,6 +25,7 @@ everywhere). First time: `pip install lupa pillow`. You also need Chrome or Edge
 | `disenchant`, `disenchant-weapons` | Sell › Disenchant, armour and weapons (invented prices and samples) |
 | `settings-disenchant` | Settings › Disenchant (the margin stepper) |
 | `tooltip` | an item tooltip with the CraftWise section (`ns.AddTooltipLines`) |
+| `level-tooltip` | Make › Level up with the mouse over the lowest-chance formula recipe (13 own crafts seeded, Working Overtime 3/5 stubbed) |
 | `make-tooltip` | Make › Craft with the mouse over the first recipe (the addon's recipe tooltip) |
 | `sale` | the sale alert toast (`ns.AuctionAlert.OnSale`) |
 

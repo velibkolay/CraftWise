@@ -10,11 +10,14 @@
 --   net           C - S per craft (negative = the craft makes money)
 --   crafts/point  1 / p
 --   per point     net / p = expected money spent (or earned, when negative) per skill point
--- Ranking (Leveling.Better, #364, Veli's decision): fewest crafts per point first, i.e. the highest
--- chance (whole percent), then the net per craft (most earned, else least spent). Money is never
--- multiplied by crafts per point for the order: net / p grows as the chance falls, so a near-grey
--- recipe needing 8 crafts per point would beat an orange one that gives a point on every craft.
--- "Per point" stays as a figure. Nothing is guessed: a recipe without a chance or without reagent
+-- Ranking (Leveling.Better, #364, changed by Veli 2026-12-24, #472): recipes that earn money or cost nothing
+-- (net <= 0) first, among themselves as in #364: the highest chance (whole percent), then the most earned per
+-- craft. Money is never multiplied by crafts per point there: net / p grows as the chance falls, so a
+-- near-grey recipe needing 8 crafts per point would beat an orange one that gives a point on every craft.
+-- Then the recipes that cost money: the lowest cost per point (net / p) first, then the higher chance.
+-- A recipe with a spell cooldown (Mooncloth: one craft in days) can't level anything, so its row, with a figure,
+-- ranks after every row without a cooldown (and before rows without a figure); among themselves the order
+-- above applies. "Per point" stays as a figure. Nothing is guessed: a recipe without a chance or without reagent
 -- prices is listed last with the reason.
 local _, ns = ...
 
@@ -35,12 +38,11 @@ function Leveling.Stage(skill, yellow, grey)
 	return math.max(1, math.min(Leveling.BINS, stage))
 end
 
--- Recorded crafts pooled three ways: per recipe and stage, per stage (all recipes of the same
--- profession), per client colour (yellow 1 / green 2) of the same profession for recipes without
--- thresholds. Pools never mix professions (#44): a Cooking craft says nothing about the chance of a
+-- Recorded crafts pooled two ways: per recipe and stage (shown beside the formula), per client colour
+-- (yellow 1 / green 2) of the same profession for recipes without thresholds. Pools never mix professions (#44): a Cooking craft says nothing about the chance of a
 -- Leatherworking one. A recipe whose profession is unknown joins only its own per-recipe pool.
 local function Pools()
-	local byRecipeStage, byStage, byColor = {}, {}, {}
+	local byRecipeStage, byColor = {}, {}
 	local function add(t, key, n, ups)
 		local e = t[key] or { n = 0, ups = 0 }
 		t[key] = e
@@ -50,19 +52,24 @@ local function Pools()
 		local yellow, grey = ns.RecipeThresholds(recipeID)
 		local line = ns.RecipeLine(recipeID)
 		for skill, e in pairs(bySkill) do
-			local stage = Leveling.Stage(skill, yellow, grey)
-			if stage then
-				add(byRecipeStage, recipeID .. ":" .. stage, e.n, e.ups)
-				if line then
-					add(byStage, line .. ":" .. stage, e.n, e.ups)
-				end
+			-- At 75/150/225/300 an old craft may have been made at the rank cap, where no point is possible
+			-- (#472): only the crafts recorded with the cap checked (e.c) count there. Nothing is deleted.
+			local n, ups = e.n, e.ups
+			if ns.CapSkill(skill) then
+				n, ups = e.c and e.c.n or 0, e.c and e.c.ups or 0
 			end
-			if line and (e.d == 1 or e.d == 2) then
-				add(byColor, line .. ":" .. e.d, e.n, e.ups)
+			if n > 0 then
+				local stage = Leveling.Stage(skill, yellow, grey)
+				if stage then
+					add(byRecipeStage, recipeID .. ":" .. stage, n, ups)
+				end
+				if line and (e.d == 1 or e.d == 2) then
+					add(byColor, line .. ":" .. e.d, n, ups)
+				end
 			end
 		end
 	end
-	return { recipeStage = byRecipeStage, stage = byStage, color = byColor }
+	return { recipeStage = byRecipeStage, color = byColor }
 end
 Leveling.Pools = Pools
 
@@ -83,12 +90,11 @@ end)
 -- Returns p (0..1 or nil), info = { kind, n, ups, stage }
 --   orange: below the recipe's yellow threshold (or client says orange) -> always a point
 --   grey:   at or above the grey threshold (or client says grey) -> never
---   recipe: your own crafts of this recipe at the same stage (at least MIN_CRAFTS)
---   stage:  all your crafts of any recipe of the same profession at the same stage
 --   color:  all your crafts of the same profession at the same client colour (recipes without thresholds)
---   formula: none of the above has enough crafts: community formula (grey - skill) / (grey - yellow)
---            (SkillUp Forever, Skillet; not official). Shown as an estimate, chosen by Veli
---            2026-10-05 so every recipe gets a %; your own crafts replace it once recorded.
+--   formula: with thresholds, always (grey - skill) / (grey - yellow) (SkillUp Forever's approach; Veli
+--            2026-12-24, #472, replacing the 2026-10-05 choice that own crafts replace it: it matches 1,973
+--            recorded crafts). info.n/ups (this recipe) are the own crafts
+--            at that stage, for display only.
 function Leveling.Formula(skill, yellow, grey)
 	if not (skill and yellow and grey) or grey <= yellow or skill < yellow or skill >= grey then
 		return nil
@@ -106,17 +112,12 @@ function Leveling.Chance(recipeID, difficulty, skill, pools)
 		elseif skill < yellow then
 			return 1, { kind = "orange" }
 		end
+		-- The formula decides (#472); your own crafts at this stage ride along for display only.
 		local stage = Leveling.Stage(skill, yellow, grey)
 		local own = pools.recipeStage[recipeID .. ":" .. stage]
-		if own and own.n >= Leveling.MIN_CRAFTS then
-			return own.ups / own.n, { kind = "recipe", n = own.n, ups = own.ups, stage = stage }
-		end
-		local all = line and pools.stage[line .. ":" .. stage]
-		if all and all.n >= Leveling.MIN_CRAFTS then
-			return all.ups / all.n, { kind = "stage", n = all.n, ups = all.ups, stage = stage }
-		end
-		return Leveling.Formula(skill, yellow, grey), { kind = "formula", n = all and all.n or 0, stage = stage,
-			skill = skill, yellow = yellow, grey = grey }
+		return Leveling.Formula(skill, yellow, grey), { kind = "formula", stage = stage,
+			skill = skill, yellow = yellow, grey = grey,
+			n = own and own.n or 0, ups = own and own.ups or 0 }
 	end
 	if difficulty == 0 then
 		return 1, { kind = "orange" }
@@ -130,6 +131,30 @@ function Leveling.Chance(recipeID, difficulty, skill, pools)
 		return nil, { kind = "nodata", n = c and c.n or 0 }
 	end
 	return nil, { kind = "nodata", n = 0 }
+end
+
+-- Chance with Working Overtime at rank 1..5: the base chance + 4% of itself per rank, at most 100%. The rank
+-- is 4% in the client data; the server's x1.2 at rank 5 rests on one player's log (cjber/skillup-forever#741),
+-- so this is shown as an estimate in tooltips only, never in the figure, the ranking or the plans.
+function Leveling.WithOvertime(p, rank)
+	if not p or not rank or rank < 1 then
+		return nil
+	end
+	return math.min(1, p * (1 + 0.04 * rank))
+end
+
+-- "With Working Overtime 3/5: about 45% (estimate, not in the figures)", or nil when the rank is unreadable, 0
+-- or the rounded figure would equal the base one.
+function Leveling.OvertimeText(p)
+	local rank = ns.WorkingOvertimeRank and ns.WorkingOvertimeRank()
+	local with = Leveling.WithOvertime(p, rank)
+	if with then
+		local shown = math.floor(with * 100 + 0.5)
+		if shown == math.floor(p * 100 + 0.5) then
+			return nil -- nothing to add: a 100% recipe gets no line
+		end
+		return ("With Working Overtime %d/5: about %d%% (estimate, not in the figures)"):format(rank, shown)
+	end
 end
 
 local function Soulbound(itemID)
@@ -164,12 +189,14 @@ function Leveling.Sale(output)
 	return nil, "unknown", details
 end
 
--- The Level up order (#364, Veli's decision): true when row a ranks before row b.
+-- The Level up order (#364, changed 2026-12-24 by Veli, #472): true when row a ranks before row b.
 --   1. rows with a "per point" figure before rows without one
---   2. higher chance first = fewer crafts per point (compared in whole percent, as the Chance column
---      shows it)
---   3. lower net per craft first (earns more, or costs less)
---   4. name
+--   2. rows without a spell cooldown before rows with one (the plan leaves those out too)
+--   3. rows that earn or cost nothing (net <= 0) before rows that cost money
+--   4. earning rows: higher chance first (whole percent, as the Chance column shows it), then the most
+--      earned per craft
+--   5. costing rows: lowest net / chance (cost per point) first, then the higher chance
+--   6. name
 local function Percent(p)
 	return math.floor((p or 0) * 100 + 0.5)
 end
@@ -180,12 +207,30 @@ function Leveling.Better(a, b)
 		return pa ~= nil
 	end
 	if pa ~= nil then
-		local ca, cb = Percent(a.chance), Percent(b.chance)
-		if ca ~= cb then
-			return ca > cb
+		local cda = a.cooldown and a.cooldown.kind == "spell" or false
+		local cdb = b.cooldown and b.cooldown.kind == "spell" or false
+		if cda ~= cdb then
+			return cdb
 		end
-		if a.net ~= b.net then
-			return a.net < b.net
+		local ea, eb = (a.net or 0) <= 0, (b.net or 0) <= 0
+		if ea ~= eb then
+			return ea
+		end
+		local ca, cb = Percent(a.chance), Percent(b.chance)
+		if ea then
+			if ca ~= cb then
+				return ca > cb
+			end
+			if a.net ~= b.net then
+				return a.net < b.net
+			end
+		else
+			if pa ~= pb then
+				return pa < pb
+			end
+			if ca ~= cb then
+				return ca > cb
+			end
 		end
 	end
 	return tostring(a.name or "") < tostring(b.name or "")
@@ -235,9 +280,10 @@ end
 -- Skill plan (#25, extended by Veli 2026-12-08): the cheapest way from your skill to a target skill with the
 -- recipes you know and, when asked, the ones you can learn or buy on the way. Greedy per skill point, as the
 -- advisor's prototype (level_path.py): at each skill the recipe with the lowest
---   (reagents - what one craft brings back) / chance + learn fee / FEE_POINTS
--- gives the next point. Chance = Leveling.Chance at that skill: orange 1, grey 0, your own crafts at that stage
--- (at least MIN_CRAFTS), else the community formula. Chances under PMIN are used only when nothing else gives a
+--   net / chance + learn fee / FEE_POINTS      when the craft costs money (net = reagents - what it brings back > 0)
+--   net + learn fee / FEE_POINTS               when it earns (net <= 0): not divided by the chance, or a
+--                                              near-grey recipe would win on earnings per point (#364's trap)
+-- gives the next point (#472: cheap points before fast ones). Chance = Leveling.Chance at that skill: orange 1, grey 0, else the formula. Chances under PMIN are used only when nothing else gives a
 -- point (long grinds next to grey cost time and flood the AH).
 -- Prices: reagents at a bulk price one cheap listing cannot set (Plan.Robust, Veli's rule of 2026-12-06), else the
 -- vendor when cheaper; intermediates a known recipe makes cost min(buy, craft). A craft sells at the AH (after the
@@ -251,7 +297,7 @@ end
 local Plan = {}
 ns.SkillPlan = Plan
 
-Plan.PMIN = 0.34 -- a chance under this only when no recipe has a better one
+Plan.PMIN = 0.10 -- a chance under this only when no recipe has a better one (#472)
 Plan.FEE_POINTS = 6 -- a learn fee counts as spread over this many points
 Plan.SALE_DAYS = 1.5 -- the AH takes this many days of region sales of one item, the rest goes to the vendor
 Plan.SALE_RATE = 0.25 -- TSM region sale rate below this: no AH sale counted
@@ -674,7 +720,7 @@ local function Beats(score, p, c, best)
 end
 
 -- The plan: { from, target, reached, stop (skill where no recipe gives a point), steps, blocked, info, totals }.
--- A step: { recipeID, name, icon, from, to (skill after it), crafts (whole), chanceLow, chanceHigh, estimate,
+-- A step: { recipeID, name, icon, from, to (skill after it), crafts (whole), chanceLow, chanceHigh,
 --   cost (reagents per craft), sale = { ah, vendor, ahCrafts }, mats (crafts x cost), back (what the crafts bring),
 --   net (mats - back), learn (route when the step needs the recipe learned first, else nil), shop (lines), cash }.
 function Plan.Build(professionID, opts, env)
@@ -692,7 +738,8 @@ function Plan.Build(professionID, opts, env)
 					if p and p > 0 and (pass == 2 or p >= Plan.PMIN) then
 						local sale = (c.sale.ah and (made[c] or 0) < c.sale.cap) and c.sale.ah or c.sale.vendor
 						local fee = (c.known or got[c]) and 0 or (c.route.cost or 0)
-						local score = (c.cost - sale) / p + fee / Plan.FEE_POINTS
+						local net = c.cost - sale
+						local score = (net > 0 and net / p or net) + fee / Plan.FEE_POINTS
 						if Beats(score, p, c, best) then
 							best = { c = c, p = p, kind = cinfo and cinfo.kind, score = score }
 						end
@@ -719,10 +766,9 @@ function Plan.Build(professionID, opts, env)
 		if last and last.c == pt.c then
 			last.to, last.sum = pt.skill + 1, last.sum + 1 / pt.p
 			last.chanceLow, last.chanceHigh = math.min(last.chanceLow, pt.p), math.max(last.chanceHigh, pt.p)
-			last.estimate = last.estimate or pt.kind == "formula"
 		else
 			steps[#steps + 1] = { c = pt.c, from = pt.skill, to = pt.skill + 1, sum = 1 / pt.p, chanceLow = pt.p,
-				chanceHigh = pt.p, estimate = pt.kind == "formula", first = pt.first }
+				chanceHigh = pt.p, first = pt.first }
 		end
 	end
 	local have, sold = {}, {}

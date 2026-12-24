@@ -163,7 +163,7 @@ it("Craft hero: best profit among known priced recipes, colour word, skill-up ch
 	local f = M.Frame()
 	eq(f.hero.shown, true)
 	eq(f.hero.label.text, "Best craft right now"); eq(f.hero.name.text, "Test Belt")
-	eq(Plain(f.hero.sub.text), "Yellow · skill-up ~83% · missing 1 Testhide +1 more · 375%")
+	eq(Plain(f.hero.sub.text), "Yellow · skill-up 83% · missing 1 Testhide +1 more · 375%")
 	eq(f.hero.figure.text, "+" .. ns.FormatCoins(150))
 	local slot = M.SlotsOf("craft").hero
 	local width = 880 - 44 - 32 - 240 - 170 - 48
@@ -465,17 +465,17 @@ end)
 -- Level up
 ----------------------------------------------------------------------------------------------------
 
-it("Level up rows: chance bar and percent (~ for the formula), cost, sale, net and per skill-up; best first", function()
+it("Level up rows: chance bar and percent (no ~ since #472), cost, sale, net and per skill-up; best first", function()
 	local ns, _, M = Load()
 	local list = Make.Open(ns, "level", PROF)
-	eq(Make.Names(ns, "level"), "Test Bracers,Test Belt,Test Gloves", "100%, ~83%, ~50% (#364)")
+	eq(Make.Names(ns, "level"), "Test Belt,Test Bracers,Test Gloves", "the earning belt first, then the costing ones by cost per point (#472)")
 	local labels = {}
 	for i = 2, 8 do labels[#labels + 1] = list.headers[i].label.text:gsub(" |T.*$", "") end
 	eq(table.concat(labels, ","), "Recipe,Chance,Cost,Sale,Net/craft,Now,Per skill-up")
 	local belt, bf = Row(ns, "level", R_BELT)
-	eq(belt.view.chanceText, "~83%"); eq(belt.view.chanceColor, "text2")
-	eq(bf.cwChance.text.text, "~83%"); eq(bf.cwChance.track.width, 60)
-	eq(bf.cwChance.fill.vertexColor[1], ns.Style.C.text3[1], "estimate: grey bar")
+	eq(belt.view.chanceText, "83%"); eq(belt.view.chanceColor, "text")
+	eq(bf.cwChance.text.text, "83%"); eq(bf.cwChance.track.width, 60)
+	eq(bf.cwChance.fill.vertexColor[1], ns.Style.C.text[1], "the formula is no estimate: white bar")
 	eq(belt.view.cells.netEarn, "+" .. ns.FormatCoins(150))
 	assert(belt.view.cells.perSkill:find("^%+"), "earns: +")
 	local bracers, brf = Row(ns, "level", R_BRACERS)
@@ -484,29 +484,29 @@ it("Level up rows: chance bar and percent (~ for the formula), cost, sale, net a
 	eq(Plain(bracers.view.cells.saleValue), "no price")
 	eq(bracers.view.cells.perSkill, "−20c"); eq(bracers.view.colors.perSkill, "danger")
 	local gloves = Row(ns, "level", R_GLOVES)
-	eq(gloves.view.chanceText, "~50%")
-	eq(M.Frame().listBar.note.text, "fewest crafts per point first, then net per craft")
+	eq(gloves.view.chanceText, "50%")
+	eq(M.Frame().listBar.note.text, "earning recipes by chance, then the rest by cost per point, cooldowns last")
 	eq(M.SlotsOf("level").listTools.note.text, "Sale: AH after cut when it passes your AH rule, else vendor")
 	assert(M.Frame().foot.left.text:find("Grey recipes are left out.", 1, true))
 	local text = Make.CaptureTooltip(function() assert(Make.Hover(ns, "level", R_BELT)) end)
-	assert(text:find("Estimate: (grey - skill) / (grey - yellow) = (125 - 100) / (125 - 95) = 83%.", 1, true), text)
+	assert(text:find("Formula: (grey - skill) / (grey - yellow) = 25 / 30 = 83%.", 1, true), text)
 end)
 
 it("Level up hero: the first row with its chance and per skill-up", function()
 	local ns, _, M = Load()
 	Make.Open(ns, "level", PROF)
 	local f = M.Frame()
-	eq(f.hero.label.text, "Best skill-up right now"); eq(f.hero.name.text, "Test Bracers", "orange: fewest crafts per point (#364)")
-	assert(Plain(f.hero.sub.text):find("costs 20c per craft", 1, true), f.hero.sub.text)
+	eq(f.hero.label.text, "Best skill-up right now"); eq(f.hero.name.text, "Test Belt", "earning first (#472)")
+	assert(Plain(f.hero.sub.text):find("earns +1s 50c per craft", 1, true), f.hero.sub.text)
 	eq(f.hero.figureLabel.text, "Per skill-up")
 	local slot = M.SlotsOf("level").hero
-	eq(slot.pct.text, "100%"); eq(slot.note.text, "orange · every craft gives a point")
-	assert(math.abs(slot.fill.width - slot.barWidth) < 1e-6)
+	eq(slot.pct.text, "83%"); eq(slot.note.text, "yellow at 95, grey at 125")
+	assert(math.abs(slot.fill.width - slot.barWidth * 25 / 30) < 1e-6)
 	-- a hero that earns: the belt alone
 	local h = M.LevelPage.Hero({ (Row(ns, "level", R_BELT)) })
 	eq(h.name, "Test Belt")
 	assert(Plain(h.sub):find("Yellow · earns +1s 50c per craft after selling it", 1, true), h.sub)
-	eq(h.chanceNote, "estimate · community formula")
+	eq(h.chanceNote, "yellow at 95, grey at 125")
 end)
 
 ----------------------------------------------------------------------------------------------------
@@ -1273,7 +1273,7 @@ it("Now (#376): Level up and Craft show the net at the current lowest prices; th
 	-- now: cost 2 x 15 + 20 (vendor thread) = 50, sale 220 less the 5% cut = 209
 	eq(belt.view.cells.now, "+" .. ns.FormatCoins(159)); eq(belt.view.colors.now, "text")
 	eq(belt.now.net, 159)
-	eq(Make.Names(ns, "level"), "Test Bracers,Test Belt,Test Gloves", "the order is still the typical one")
+	eq(Make.Names(ns, "level"), "Test Belt,Test Bracers,Test Gloves", "the order is still the typical one")
 	local tip = table.concat(belt.view.tips.now, "\n")
 	assert(tip:find("2 x Testhide", 1, true) and tip:find("seen 2 min ago", 1, true) and tip:find("typical", 1, true), tip)
 	assert(tip:find("vendor", 1, true), "the vendor reagent is the same vendor price")

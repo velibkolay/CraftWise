@@ -96,6 +96,40 @@ Screens["make-tooltip"] = {
 	end,
 }
 
+-- The Level up tooltip of the first row that uses the formula (#472): the chance maths, the own crafts at that
+-- stage and, with Working Overtime spent (rank 3 here, a stand-in for the client's talent tree), its estimate line.
+Screens["level-tooltip"] = {
+	help = "Make > Level up with the mouse over the first formula recipe (its tooltip; Working Overtime 3/5)",
+	run = function(ctx)
+		C_Traits = { GetConfigIDByTreeID = function() return 1 end, GetNodeInfo = function() return { currentRank = 3 } end }
+		local M = open(ctx, "level", function(M)
+			M.UI().profession = ctx.fixture.profession or M.UI().profession
+		end)
+		-- the formula row with the lowest chance, given 13 own crafts at this stage (2 points) to show beside it
+		local function lowest()
+			local best
+			for _, row in ipairs(M.ListOf("level").box.frames) do
+				local r = row.elementData and row.elementData.row
+				if r and r.chanceInfo and r.chanceInfo.kind == "formula" and (not best or r.chance < best.r.chance) then
+					best = { row = row, r = r }
+				end
+			end
+			return best
+		end
+		local pick = assert(lowest(), "no formula row to hover")
+		local ns = ctx.ns
+		local skill = ns.ProfessionSkill(ctx.fixture.profession or M.UI().profession)
+		ns.db.skillups = ns.db.skillups or {}
+		ns.db.skillups[pick.r.recipeID] = { [skill] = { n = 13, ups = 2, d = 2 } }
+		ns.Notify("SKILLUPS_CHANGED")
+		ns.Main.Refresh()
+		local target = lowest().row
+		assert(target and target.scripts.OnEnter, "no formula row to hover")
+		target.scripts.OnEnter(target)
+		GameTooltip:Show()
+	end,
+}
+
 -- One item tooltip with the CraftWise section: the item's own lines are Blizzard's (a stand-in here), the
 -- section is ns.AddTooltipLines, the addon's code.
 Screens.tooltip = {

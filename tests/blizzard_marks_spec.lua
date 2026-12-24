@@ -101,7 +101,7 @@ local function chanceRow()
 	return ns, stub
 end
 
-it("skill-up chance: measured white, formula grey with ~, in the figure font", function()
+it("skill-up chance: white, no ~ on the formula, in the figure font", function()
 	local ns, stub = chanceRow()
 	local text = ns.RecipeChanceText
 	-- Leveling.Chance is exercised in leveling_spec; here the colours and the font
@@ -109,7 +109,7 @@ it("skill-up chance: measured white, formula grey with ~, in the figure font", f
 	ns.Leveling.Chance = function() return 0.58, { kind = "recipe" } end
 	eq(text(1, 1, 100), "|cffECEDEA58%|r")
 	ns.Leveling.Chance = function() return 0.41, { kind = "formula" } end
-	eq(text(1, 1, 100), "|cffA7AAA6~41%|r")
+	eq(text(1, 1, 100), "|cffECEDEA41%|r")
 	ns.Leveling.Chance = function() return 0, { kind = "formula" } end
 	eq(text(1, 1, 100), nil)
 	ns.Leveling.Chance = real

@@ -151,15 +151,12 @@ function MK.NameColor(r)
 	return "text"
 end
 
--- "58%" (measured, white) or "~41%" (the community formula, grey): text, colour name.
+-- "58%": text, colour name (the formula figure is no estimate since #472, so no "~").
 function MK.ChanceText(p, kind)
 	if not p or p <= 0 then
 		return nil
 	end
 	local pct = math.floor(p * 100 + 0.5) .. "%"
-	if kind == "formula" then
-		return "~" .. pct, "text2"
-	end
 	return pct, "text"
 end
 

@@ -1,6 +1,6 @@
 -- Skill-up chance next to every recipe in the game's profession window (issue #15).
--- Same numbers as the Level view (Leveling.lua): measured rates from your recorded crafts in C.text
--- (white), "~" and C.text2 (grey) for the community formula estimate. Grey and unlearned recipes show
+-- Same numbers as the Level view (Leveling.lua): the formula from the recipe's yellow and grey skill, in C.text
+-- (white), the formula figure like any other (no "~", #472). Grey and unlearned recipes show
 -- nothing. No green or orange: green collides with the difficulty colour, orange means "live".
 -- Hooks the recipe list's ScrollBox (Blizzard_Professions, loaded on demand) and only adds its own
 -- font string to each row; Blizzard's row code is left alone.
@@ -28,9 +28,6 @@ function ns.RecipeChanceText(recipeID, difficulty, skill)
 		return nil, info
 	end
 	local pct = math.floor(p * 100 + 0.5)
-	if info.kind == "formula" then
-		return ns.Style.Hex("text2") .. "~" .. pct .. "%|r", info, p
-	end
 	return ns.Style.Hex("text") .. pct .. "%|r", info, p
 end
 
@@ -81,10 +78,7 @@ end
 -- Hovering a recipe: where the chance comes from.
 local KIND_TEXT = {
 	orange = "orange: every craft gives a point",
-	recipe = "your crafts of this recipe at this stage",
-	stage = "your crafts of all recipes at this stage",
 	color = "your crafts at this colour",
-	formula = "estimate, community formula (not official)",
 }
 
 local function OnRecipeEnter(_, button, data)
@@ -92,7 +86,7 @@ local function OnRecipeEnter(_, button, data)
 	if not (info and info.learned and button) then
 		return
 	end
-	local text, how = ns.RecipeChanceText(info.recipeID, info.relativeDifficulty, (Skill()))
+	local text, how, p = ns.RecipeChanceText(info.recipeID, info.relativeDifficulty, (Skill()))
 	if not text then
 		return
 	end
@@ -102,10 +96,22 @@ local function OnRecipeEnter(_, button, data)
 	end
 	GameTooltip:AddDoubleLine("CraftWise: skill-up chance", text, 0.31, 0.7, 1, 1, 1, 1)
 	local detail = KIND_TEXT[how.kind] or ""
-	if how.n and how.kind ~= "formula" then
+	if how.kind == "formula" and how.yellow and how.grey then
+		detail = ("yellow at %d, grey at %d"):format(how.yellow, how.grey)
+	end
+	if how.n and how.kind == "color" then
 		detail = ("%s (%d of %d)"):format(detail, how.ups, how.n)
 	end
 	GameTooltip:AddLine(detail, 0.6, 0.6, 0.65, true)
+	if how.kind == "formula" then
+		if (how.n or 0) > 0 then
+			GameTooltip:AddLine(("Your own crafts at this stage: %d of %d gave a point"):format(how.ups or 0, how.n), 0.6, 0.6, 0.65, true)
+		end
+		local overtime = ns.Leveling.OvertimeText(p)
+		if overtime then
+			GameTooltip:AddLine(overtime, 0.6, 0.6, 0.65, true)
+		end
+	end
 	GameTooltip:Show()
 end
 

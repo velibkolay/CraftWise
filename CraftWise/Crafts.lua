@@ -654,23 +654,55 @@ local function Secret(v)
 	return issecretvalue and issecretvalue(v)
 end
 
--- Current skill per profession, from the client's profession list.
+-- Current skill per profession, from the client's profession list; second result: the rank cap
+-- (maxSkill) per profession, only where the client gave a plain number (#472).
 local function ClientSkills()
-	local skills = {}
+	local skills, maxes = {}, {}
 	if not (GetProfessions and GetProfessionInfo) then
-		return skills
+		return skills, maxes
 	end
 	local list = { GetProfessions() }
 	for i = 1, 6 do
 		local index = list[i]
 		if index then
-			local ok, _, _, skill, _, _, _, skillLine = pcall(GetProfessionInfo, index)
+			local ok, _, _, skill, maxSkill, _, _, skillLine = pcall(GetProfessionInfo, index)
 			if ok and skillLine and skill and not Secret(skill) then
 				skills[skillLine] = skill
+				if type(maxSkill) == "number" and not Secret(maxSkill) and maxSkill > 0 then
+					maxes[skillLine] = maxSkill
+				end
 			end
 		end
 	end
-	return skills
+	return skills, maxes
+end
+
+-- Working Overtime (Legacy professions talent, 5 ranks), #472. Node and tree IDs as in SkillUp Forever
+-- (Core/Core.lua, WorkingOvertimePoints; GPL-3.0-or-later). Returns the spent rank (0..5), or nil when it
+-- can't be read: no API, no config, no node, a secret or odd value. 0 means nothing spent.
+local WO_NODE, WO_TREE, WO_MAX = 110290, 1187, 5
+function ns.WorkingOvertimeRank()
+	local traits = C_Traits
+	if not (traits and traits.GetConfigIDByTreeID and traits.GetNodeInfo) then
+		return nil
+	end
+	local tree = Constants and Constants.LegacyConsts and Constants.LegacyConsts.LEGACY_TREE_PROFESSIONS_ID or WO_TREE
+	local ok, config = pcall(traits.GetConfigIDByTreeID, tree)
+	if not ok or not config or Secret(config) then
+		return nil
+	end
+	local ok2, node = pcall(traits.GetNodeInfo, config, WO_NODE)
+	if not ok2 or type(node) ~= "table" then
+		return nil
+	end
+	-- activeRank first, then currentRank, as SkillUp Forever does; each must be a plain number
+	for _, key in ipairs({ "activeRank", "currentRank" }) do
+		local rank = node[key]
+		if type(rank) == "number" and not Secret(rank) and rank >= 0 then
+			return math.min(rank, WO_MAX)
+		end
+	end
+	return nil
 end
 
 local function RecipeOwner(recipeID)
@@ -681,18 +713,41 @@ local function RecipeOwner(recipeID)
 	end
 end
 
+-- Skills where an older, unchecked craft may have been made at the rank cap (75, 150, 225, 300).
+function ns.CapSkill(skill)
+	return skill == 75 or skill == 150 or skill == 225 or skill == 300
+end
+
 local function Store(craft, gained)
 	if not ns.db then
 		return
+	end
+	if craft.atCap and gained == 0 then
+		return -- a craft at the profession cap can't give a point: it stays in the craft log only (#472)
 	end
 	ns.db.skillups = ns.db.skillups or {}
 	local byRecipe = ns.db.skillups[craft.recipeID] or {}
 	ns.db.skillups[craft.recipeID] = byRecipe
 	local entry = byRecipe[craft.skill] or { n = 0, ups = 0 }
 	byRecipe[craft.skill] = entry
+	local up = gained > 0 and 1 or 0
 	entry.n = entry.n + 1
-	entry.ups = entry.ups + (gained > 0 and 1 or 0)
+	entry.ups = entry.ups + up
 	entry.d = craft.difficulty or entry.d
+	-- c: the crafts of this entry made with the profession cap known (#472). Pools read a 75/150/225/300
+	-- entry only through c, since the older crafts may have been made at the cap.
+	if craft.capKnown and ns.CapSkill(craft.skill) then
+		local c = entry.c or { n = 0, ups = 0 }
+		entry.c = c
+		c.n, c.ups = c.n + 1, c.ups + up
+	end
+	-- wo[rank] = { n, ups }: crafts by Working Overtime rank, so our own log can settle the multiplier later.
+	if craft.wo then
+		entry.wo = entry.wo or {}
+		local w = entry.wo[craft.wo] or { n = 0, ups = 0 }
+		entry.wo[craft.wo] = w
+		w.n, w.ups = w.n + 1, w.ups + up
+	end
 	ns.Notify("SKILLUPS_CHANGED", craft.recipeID)
 end
 
@@ -745,6 +800,12 @@ function ns.OnCraft(recipeID)
 	ns.CheckSkills()
 	local now = Now()
 	local craft = { recipeID = recipeID, prof = prof, skill = tracked[prof], difficulty = recipe.difficulty, time = now }
+	-- Decided from the values at craft time, not at settle time (#472). Unknown cap: today's behaviour.
+	local _, maxes = ClientSkills()
+	local cap = maxes[prof]
+	craft.capKnown = cap ~= nil and craft.skill ~= nil
+	craft.atCap = craft.capKnown and craft.skill >= cap
+	craft.wo = ns.WorkingOvertimeRank()
 	if unclaimed and unclaimed.prof == prof and now - unclaimed.time <= SETTLE then
 		craft.skill = (craft.skill or 0) - unclaimed.amount
 		local amount = unclaimed.amount
