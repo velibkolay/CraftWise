@@ -10,10 +10,11 @@
 --   net           C - S per craft (negative = the craft makes money)
 --   crafts/point  1 / p
 --   per point     net / p = expected money spent (or earned, when negative) per skill point
--- Ranking (Leveling.Better, #364, Veli's decision): fewest crafts per point first, i.e. the highest
--- chance (whole percent), then the net per craft (most earned, else least spent). Money is never
--- multiplied by crafts per point for the order: net / p grows as the chance falls, so a near-grey
--- recipe needing 8 crafts per point would beat an orange one that gives a point on every craft.
+-- Ranking (Leveling.Better, #364, changed by Veli 2026-12-24, #472): recipes that earn money or cost nothing
+-- (net <= 0) first, among themselves as in #364: the highest chance (whole percent), then the most earned per
+-- craft. Money is never multiplied by crafts per point there: net / p grows as the chance falls, so a
+-- near-grey recipe needing 8 crafts per point would beat an orange one that gives a point on every craft.
+-- Then the recipes that cost money: the lowest cost per point (net / p) first, then the higher chance.
 -- "Per point" stays as a figure. Nothing is guessed: a recipe without a chance or without reagent
 -- prices is listed last with the reason.
 local _, ns = ...
@@ -187,12 +188,13 @@ function Leveling.Sale(output)
 	return nil, "unknown", details
 end
 
--- The Level up order (#364, Veli's decision): true when row a ranks before row b.
+-- The Level up order (#364, changed 2026-12-24 by Veli, #472): true when row a ranks before row b.
 --   1. rows with a "per point" figure before rows without one
---   2. higher chance first = fewer crafts per point (compared in whole percent, as the Chance column
---      shows it)
---   3. lower net per craft first (earns more, or costs less)
---   4. name
+--   2. rows that earn or cost nothing (net <= 0) before rows that cost money
+--   3. earning rows: higher chance first (whole percent, as the Chance column shows it), then the most
+--      earned per craft
+--   4. costing rows: lowest net / chance (cost per point) first, then the higher chance
+--   5. name
 local function Percent(p)
 	return math.floor((p or 0) * 100 + 0.5)
 end
@@ -203,12 +205,25 @@ function Leveling.Better(a, b)
 		return pa ~= nil
 	end
 	if pa ~= nil then
-		local ca, cb = Percent(a.chance), Percent(b.chance)
-		if ca ~= cb then
-			return ca > cb
+		local ea, eb = (a.net or 0) <= 0, (b.net or 0) <= 0
+		if ea ~= eb then
+			return ea
 		end
-		if a.net ~= b.net then
-			return a.net < b.net
+		local ca, cb = Percent(a.chance), Percent(b.chance)
+		if ea then
+			if ca ~= cb then
+				return ca > cb
+			end
+			if a.net ~= b.net then
+				return a.net < b.net
+			end
+		else
+			if pa ~= pb then
+				return pa < pb
+			end
+			if ca ~= cb then
+				return ca > cb
+			end
 		end
 	end
 	return tostring(a.name or "") < tostring(b.name or "")
@@ -258,8 +273,10 @@ end
 -- Skill plan (#25, extended by Veli 2026-12-08): the cheapest way from your skill to a target skill with the
 -- recipes you know and, when asked, the ones you can learn or buy on the way. Greedy per skill point, as the
 -- advisor's prototype (level_path.py): at each skill the recipe with the lowest
---   (reagents - what one craft brings back) / chance + learn fee / FEE_POINTS
--- gives the next point. Chance = Leveling.Chance at that skill: orange 1, grey 0, else the formula. Chances under PMIN are used only when nothing else gives a
+--   net / chance + learn fee / FEE_POINTS      when the craft costs money (net = reagents - what it brings back > 0)
+--   net + learn fee / FEE_POINTS               when it earns (net <= 0): not divided by the chance, or a
+--                                              near-grey recipe would win on earnings per point (#364's trap)
+-- gives the next point (#472: cheap points before fast ones). Chance = Leveling.Chance at that skill: orange 1, grey 0, else the formula. Chances under PMIN are used only when nothing else gives a
 -- point (long grinds next to grey cost time and flood the AH).
 -- Prices: reagents at a bulk price one cheap listing cannot set (Plan.Robust, Veli's rule of 2026-12-06), else the
 -- vendor when cheaper; intermediates a known recipe makes cost min(buy, craft). A craft sells at the AH (after the
@@ -273,7 +290,7 @@ end
 local Plan = {}
 ns.SkillPlan = Plan
 
-Plan.PMIN = 0.34 -- a chance under this only when no recipe has a better one
+Plan.PMIN = 0.10 -- a chance under this only when no recipe has a better one (#472)
 Plan.FEE_POINTS = 6 -- a learn fee counts as spread over this many points
 Plan.SALE_DAYS = 1.5 -- the AH takes this many days of region sales of one item, the rest goes to the vendor
 Plan.SALE_RATE = 0.25 -- TSM region sale rate below this: no AH sale counted
@@ -714,7 +731,8 @@ function Plan.Build(professionID, opts, env)
 					if p and p > 0 and (pass == 2 or p >= Plan.PMIN) then
 						local sale = (c.sale.ah and (made[c] or 0) < c.sale.cap) and c.sale.ah or c.sale.vendor
 						local fee = (c.known or got[c]) and 0 or (c.route.cost or 0)
-						local score = (c.cost - sale) / p + fee / Plan.FEE_POINTS
+						local net = c.cost - sale
+						local score = (net > 0 and net / p or net) + fee / Plan.FEE_POINTS
 						if Beats(score, p, c, best) then
 							best = { c = c, p = p, kind = cinfo and cinfo.kind, score = score }
 						end

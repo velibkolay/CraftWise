@@ -1333,10 +1333,10 @@ No new files; `/reload` after copying.
 - [ ] "Sync now" with Kitchenchant offline: still no line in chat, status stays offline.
 - [ ] The sender really is hidden only for our line: does the real line read exactly "No player named 'Velikopter Kitchenchant' is currently playing." (name as typed in the whisper target)? If the client words it differently the line shows and the peer is not marked offline: note the real text here.
 
-## Make › Level up: fewest crafts per point first (#364)
+## Make › Level up: earning first, then the cheapest per point (#364, #472)
 No TOC change; `/reload` is enough.
-- [ ] Cooking around 225 with Monster Omelet known (orange) and Tasty Lion Steak (near grey): Monster Omelet is the hero "Best skill-up right now" and above Tasty Lion Steak in the list, although Lion Steak's "Per skill-up" figure is larger. The list note says "fewest crafts per point first, then net per craft". Rows go by chance (highest first); at the same percent the one that earns more (or costs less) per craft first; rows without a figure last.
-- [ ] Click the "Per skill-up" header: the order reverses (lowest chance first, rows without a figure still last); click again: back to the ranking. Other headers sort plainly.
+- [ ] Cooking around 225 with Monster Omelet known (orange) and Tasty Lion Steak (near grey): Monster Omelet is the hero "Best skill-up right now" and above Tasty Lion Steak in the list, although Lion Steak's "Per skill-up" figure is larger. The list note says "earning recipes first, then the cheapest per point". Rows that earn money or cost nothing come first (highest chance first, then the most earned per craft); then the rows that cost money, lowest cost per point first (cost per craft / chance), then the higher chance; rows without a figure last.
+- [ ] Click the "Per skill-up" header: the order reverses (rows without a figure still last); click again: back to the ranking. Other headers sort plainly.
 
 ## The other machine's characters in the addon (#243)
 No TOC change; `/reload` is enough. Needs the companion on both computers with the private upload, then one download (CraftWise_Sync written).
@@ -1584,3 +1584,4 @@ No TOC change; `/reload` is enough.
 - [ ] Working Overtime: with 0 points spent (or the Legacy tree not readable) the tooltip has no Working Overtime line. Spend points: yellow/green recipes add "With Working Overtime N/5: about X% (estimate)", X = base x (1 + 0.04 x N), at most 100%. The figure, the order and Make › Plan keep the base chance. Orange and grey recipes get no such line.
 - [ ] Cap: with a profession at its current cap (e.g. Cooking 225/225), craft something. `/craftwise debug` crafts-recorded does not grow; Make › Crafted does count it. Raise the cap (train the next rank), craft at 225/300: it is recorded again.
 - [ ] A craft made below the cap: after /reload the SavedVariables entry `CraftWiseDB.skillups[recipe][skill]` has `n`, `ups`, `d` as before, plus `wo[rank] = { n, ups }` (rank read at craft time) and, at skill 75/150/225/300 only, `c = { n, ups }` (crafts made with the cap known). Check `/dump C_Traits.GetNodeInfo(C_Traits.GetConfigIDByTreeID(1187), 110290).currentRank` matches the rank in the tooltip.
+- [ ] Make › Plan: with a cheap 30% recipe known and an expensive orange recipe that needs a bought pattern, the plan uses the cheap one; a recipe under 10% shows up only where nothing else gives a point; among recipes that earn, a near-grey one does not take the step from an orange one that earns more per craft (#472).

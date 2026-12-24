@@ -313,3 +313,49 @@ it("plan page: no learn fee shows a dash, an unknown one a question mark", funct
 	eq(P.HeroStats({ cash = 100, learn = 0, mats = 100, back = 0, learnUnknown = 1 })[3][2], "?")
 	eq(P.HeroStats({ cash = 100, learn = 300, mats = 100, back = 0, learnUnknown = 2 })[3][2], (ns.Main.Make.Signed(-300)) .. "?")
 end)
+
+-- #472: cheap points before fast ones. Candidates are given directly: skill 100, one point.
+local function pick(ns, env, defs)
+	local cands = {}
+	ns.Thresholds = ns.Thresholds or {}
+	for i, d in ipairs(defs) do
+		local id = 8000 + i
+		ns.Thresholds[id] = { d.yellow, d.grey }
+		cands[#cands + 1] = { recipeID = id, name = d.name, required = 0, yellow = d.yellow, grey = d.grey, cost = d.cost,
+			sale = { vendor = d.sale or 0, cap = 0 }, known = d.fee == nil, route = { cost = d.fee }, lines = {} }
+	end
+	ns.SkillPlan.Candidates = function() return cands, {}, {} end
+	local plan = ns.SkillPlan.Build(197, { from = 100, target = 101, learnable = true, skip = {} }, env)
+	return plan
+end
+
+it("skill plan: a cheap 30% recipe beats an expensive orange one that needs a bought pattern (#472)", function()
+	local ns, _, env = setup()
+	local plan = pick(ns, env, {
+		{ name = "Orange", yellow = 120, grey = 150, cost = 500, fee = 6000 }, -- p 1, 500 + 1000 per point
+		{ name = "Cheap30", yellow = 85, grey = 105 + 0, cost = 40 }, -- p = 5 / 20 = 25%: 160 per point
+	})
+	eq(plan.steps[1].name, "Cheap30")
+end)
+
+it("skill plan: a recipe under 10% is the last resort only (#472)", function()
+	local ns, _, env = setup()
+	local plan = pick(ns, env, {
+		{ name = "Near grey", yellow = 80, grey = 102, cost = 1 }, -- p = 2 / 22 = 9%
+		{ name = "Half", yellow = 80, grey = 120, cost = 100 }, -- p = 50%
+	})
+	eq(plan.steps[1].name, "Half", "the 9% one is cheaper per point but under PMIN")
+	plan = pick(ns, env, { { name = "Near grey", yellow = 80, grey = 102, cost = 1 } })
+	eq(plan.steps[1].name, "Near grey", "used when nothing else gives a point")
+	eq(plan.reached, 101)
+end)
+
+it("skill plan: among earning recipes a near-grey one does not beat an orange one that earns more (#472)", function()
+	local ns, _, env = setup()
+	local plan = pick(ns, env, {
+		{ name = "Near grey", yellow = 80, grey = 106, cost = 10, sale = 100 }, -- p 23%, earns 90: the old score -390 would win
+		{ name = "Orange", yellow = 120, grey = 150, cost = 10, sale = 120 }, -- p 1, earns 110
+		{ name = "Orange small", yellow = 120, grey = 150, cost = 10, sale = 25 }, -- earns 15
+	})
+	eq(plan.steps[1].name, "Orange")
+end)

@@ -52,7 +52,7 @@ it("best craft: the chance comes from Leveling.Chance, the formula is no estimat
 	eq(hero.chanceKind, "orange"); eq(hero.chance, 1); eq(hero.chanceEstimate, false)
 end)
 
-it("best skill-up: fewest crafts per point first (#364), rows without the figure last", function()
+it("best skill-up: earning rows first, then the cheapest per point (#364, #472), rows without the figure last", function()
 	local ns = Load()
 	local rows = {
 		{ recipeID = 1, name = "Cheap", perPoint = 50, chance = 0.5, chanceInfo = { kind = "recipe" }, cost = 25, saleValue = 0, net = 25, craftsPerPoint = 2 },
@@ -60,8 +60,9 @@ it("best skill-up: fewest crafts per point first (#364), rows without the figure
 		{ recipeID = 3, name = "Unpriced", chance = 1, chanceInfo = { kind = "orange" } },
 	}
 	local hero = ns.HeroCards.BestSkillUp(rows)
-	eq(hero.recipeID, 1, "50% beats 40%, although the 40% one earns"); eq(hero.perPoint, 50); eq(hero.earns, false)
-	eq(hero.chanceEstimate, false); eq(hero.chance, 0.5)
+	eq(hero.recipeID, 2, "the one that earns comes before the one that costs"); eq(hero.perPoint, -30); eq(hero.earns, true)
+	eq(hero.chanceEstimate, false); eq(hero.chance, 0.4)
+	eq(ns.HeroCards.BestSkillUp({ rows[1], rows[3] }).recipeID, 1)
 	hero = ns.HeroCards.BestSkillUp({ rows[1], rows[2], rows[3], { recipeID = 4, name = "Earner too", perPoint = -24,
 		chance = 0.5, chanceInfo = { kind = "formula" }, cost = 10, saleValue = 22, net = -12, craftsPerPoint = 2 } })
 	eq(hero.recipeID, 4, "same chance: the one that earns"); eq(hero.earns, true); eq(hero.chanceEstimate, false)

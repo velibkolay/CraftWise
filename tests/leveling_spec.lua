@@ -84,7 +84,7 @@ end)
 it("Make › Level up: sorted best first, chance bars, the maths in the tooltip", function()
 	local ns, stub = setup()
 	local list = Make.Open(ns, "level", 165)
-	eq(Make.Names(ns, "level"), "Bound Thing,Murloc Scale Belt,Fine Leather Belt") -- 100%, 83%, 50% (#364)
+	eq(Make.Names(ns, "level"), "Murloc Scale Belt,Bound Thing,Fine Leather Belt") -- earning first (83%), then the costing ones (#472)
 	for _, f in ipairs(Make.Frames(ns, "level")) do
 		f.scripts.OnEnter(f)
 		f.scripts.OnLeave(f)
@@ -98,12 +98,12 @@ it("Make › Level up: sorted best first, chance bars, the maths in the tooltip"
 	eq(r.view.cells.netEarn, "+" .. ns.FormatCoins(75))
 	local fine = Make.Frame(ns, "level", 3763).elementData.row
 	eq(fine.view.cells.perSkill, "−60c"); eq(fine.view.colors.perSkill, "danger")
-	-- hero: the first row (orange, costs 5c per point)
+	-- hero: the first row (the belt: earns 90c per point, #472)
 	local f = ns.Main.Frame()
-	eq(f.hero.label.text, "Best skill-up right now"); eq(f.hero.name.text, "Bound Thing")
-	eq(f.hero.figureLabel.text, "Per skill-up"); eq(f.hero.figure.text, "−5c")
-	eq(ns.Main.SlotsOf("level").hero.pct.text, "100%")
-	eq(ns.Main.SlotsOf("level").hero.note.text, "orange · every craft gives a point")
+	eq(f.hero.label.text, "Best skill-up right now"); eq(f.hero.name.text, "Murloc Scale Belt")
+	eq(f.hero.figureLabel.text, "Per skill-up"); eq(f.hero.figure.text, "+" .. ns.FormatCoins(90))
+	eq(ns.Main.SlotsOf("level").hero.pct.text, "83%")
+	eq(ns.Main.SlotsOf("level").hero.note.text, "formula · yellow and grey skill")
 	-- a measured hero that earns: the belt alone
 	local h = ns.Main.LevelPage.Hero({ r })
 	eq(h.name, "Murloc Scale Belt"); eq(h.figure, "+" .. ns.FormatCoins(90))
@@ -224,14 +224,14 @@ local function names(rows)
 	return table.concat(t, ",")
 end
 
-it("ranks fewest crafts per point first: orange above a near-grey recipe that earns more per point (#364)", function()
+it("ranks earning recipes first by chance: orange above a near-grey recipe that earns more per point (#364)", function()
 	local ns = setup()
 	local rows = cookingRows()
 	table.sort(rows, ns.Leveling.Better)
 	eq(rows[1].name, "Monster Omelet")
-	-- a costing orange recipe ranks above every lower chance too; at 50% the one that earns goes first
-	eq(names(rows), "Monster Omelet,Cooked Glossy Mightfish,Hot Wolf Ribs,Barbecued Buzzard Wing,Heavy Kodo Stew,"
-		.. "Spiced Chili Crab,Tasty Lion Steak,No Price")
+	-- earning recipes first by chance (#364), then the costing ones by cost per point (#472)
+	eq(names(rows), "Monster Omelet,Hot Wolf Ribs,Barbecued Buzzard Wing,Heavy Kodo Stew,Tasty Lion Steak,"
+		.. "Cooked Glossy Mightfish,Spiced Chili Crab,No Price")
 	local hero = ns.HeroCards.BestSkillUp(cookingRows())
 	eq(hero.name, "Monster Omelet"); eq(hero.earns, true); eq(hero.perPoint, -79)
 end)
@@ -251,11 +251,11 @@ it("sorts the Level up list by the ranking, reversed on a second click, rows wit
 	local ns = setup()
 	local P = ns.Main.LevelPage
 	local rows = P.SortRows(cookingRows(), "perSkill", true)
-	eq(names(rows), "Monster Omelet,Cooked Glossy Mightfish,Hot Wolf Ribs,Barbecued Buzzard Wing,Heavy Kodo Stew,"
-		.. "Spiced Chili Crab,Tasty Lion Steak,No Price")
+	eq(names(rows), "Monster Omelet,Hot Wolf Ribs,Barbecued Buzzard Wing,Heavy Kodo Stew,Tasty Lion Steak,"
+		.. "Cooked Glossy Mightfish,Spiced Chili Crab,No Price")
 	rows = P.SortRows(cookingRows(), "perSkill", false)
-	eq(names(rows), "Tasty Lion Steak,Spiced Chili Crab,Heavy Kodo Stew,Barbecued Buzzard Wing,Hot Wolf Ribs,"
-		.. "Cooked Glossy Mightfish,Monster Omelet,No Price")
+	eq(names(rows), "Spiced Chili Crab,Cooked Glossy Mightfish,Tasty Lion Steak,Heavy Kodo Stew,Barbecued Buzzard Wing,"
+		.. "Hot Wolf Ribs,Monster Omelet,No Price")
 	rows = P.SortRows(cookingRows(), "chance", false)
 	eq(rows[1].name, "Tasty Lion Steak")
 end)
@@ -317,4 +317,19 @@ it("Working Overtime in the tooltip text only: unreadable, 0 and 5 ranks; the fi
 		if r.recipeID == 6702 then eq(r.chance, p) end
 	end
 	C_Traits = nil
+end)
+
+it("a costing recipe ranks by cost per point: a 30% recipe at 2g a craft beats an orange one at 14g (#472)", function()
+	local ns = setup()
+	local G = 10000
+	local cheap = { name = "Cheap30", chance = 0.3, net = 2 * G, perPoint = 2 * G / 0.3 } -- 6.7g a point
+	local orange = { name = "Orange14", chance = 1, net = 14 * G, perPoint = 14 * G }
+	local earner = { name = "Earner", chance = 0.2, net = -5, perPoint = -25 }
+	local free = { name = "Free", chance = 0.1, net = 0, perPoint = 0 }
+	local rows = { orange, cheap, free, earner }
+	table.sort(rows, ns.Leveling.Better)
+	eq(names(rows), "Earner,Free,Cheap30,Orange14", "net <= 0 first (higher chance first), then by cost per point")
+	rows = { cheap, { name = "Same", chance = 0.5, net = G, perPoint = 2 * G / 0.3 } }
+	table.sort(rows, ns.Leveling.Better)
+	eq(rows[1].name, "Same", "equal cost per point: the higher chance")
 end)
