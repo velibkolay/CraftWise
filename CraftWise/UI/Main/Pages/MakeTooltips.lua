@@ -652,15 +652,15 @@ function MK.ShowLevelTooltip(owner, r, skill)
 		GameTooltip:AddLine(("  No yellow/grey thresholds for this recipe: your %d %s crafts gave %d points = %d%%."):format(
 			info.n, info.color == 1 and "yellow" or "green", info.ups, math.floor(r.chance * 100 + 0.5)), 0.9, 0.9, 0.9, true)
 	elseif info.kind == "formula" then
-		GameTooltip:AddLine(("  Formula: (grey - skill) / (grey - yellow) = (%d - %d) / (%d - %d) = %d%%."):format(
-			info.grey, info.skill, info.grey, info.yellow, math.floor(r.chance * 100 + 0.5)), 0.9, 0.9, 0.9, true)
-		Note("  Formula from the recipe's yellow and grey skill, matches 1,973 recorded crafts.", true)
+		GameTooltip:AddLine(("  Formula: (grey - skill) / (grey - yellow) = %d / %d = %d%%."):format(
+			info.grey - info.skill, info.grey - info.yellow, math.floor(r.chance * 100 + 0.5)), 0.9, 0.9, 0.9, true)
+		Note("  Checked against 1,973 recorded crafts.", true)
 		if (info.n or 0) > 0 then
-			Note(("  Your crafts here: %d of %d."):format(info.ups or 0, info.n), true)
+			Note(("  Your own crafts at this stage: %d of %d gave a point."):format(info.ups or 0, info.n), true)
 		end
 		MK.AddOvertimeLine(r.chance)
 	else
-		Warn(("  Not enough crafts recorded yet (%d, need %d), and no yellow/grey thresholds for a formula."):format(
+		Warn(("  This recipe's yellow and grey skill are unknown, and only %d of the %d crafts needed are recorded."):format(
 			info.n or 0, ns.Leveling.MIN_CRAFTS), true)
 	end
 	GameTooltip:AddLine(" ")
@@ -703,7 +703,7 @@ function MK.ShowLevelTooltip(owner, r, skill)
 		Warn(("  AH %s gross (%s): cut unverified there, so not counted."):format(Money(d.ahGross or 0), d.label or "?"), true)
 	end
 	if r.net then
-		GameTooltip:AddDoubleLine("  Net per craft (reagents - sale)", (r.net <= 0 and GOOD .. "+" .. Money(-r.net) or BAD .. "-" .. Money(r.net)) .. "|r",
+		GameTooltip:AddDoubleLine("  Net per craft (sale - reagents)", (r.net <= 0 and GOOD .. "+" .. Money(-r.net) or BAD .. "-" .. Money(r.net)) .. "|r",
 			HEAD[1], HEAD[2], HEAD[3], 1, 1, 1)
 	else
 		Warn("  Reagent price missing - can't rank this recipe.", true)
@@ -714,7 +714,7 @@ function MK.ShowLevelTooltip(owner, r, skill)
 		Heading("Per skill-up (net / chance)", (r.perPoint <= 0 and GOOD .. "earns " .. Money(-r.perPoint)
 			or BAD .. "costs " .. Money(r.perPoint)) .. "|r")
 		if r.perPoint < 0 and r.craftsPerPoint > 2 then
-			Note(("Makes money, but ~%.0f items per point to sell: check the AH can take them."):format(r.craftsPerPoint), true)
+			Note(("Makes money, but %.1f crafts per point to sell: check the AH can take them."):format(r.craftsPerPoint), true)
 		end
 	end
 	AddBalance(r)

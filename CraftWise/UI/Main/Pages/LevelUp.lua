@@ -51,13 +51,13 @@ local function IndexOf(columns, key)
 	end
 end
 
--- "measured · 12 of your crafts", "formula · yellow and grey skill", "orange · every craft".
+-- "measured · 12 of your crafts", "yellow at 140, grey at 165", "orange · every craft".
 function LevelPage.ChanceNote(info)
 	info = info or {}
 	if info.kind == "orange" then
 		return L["orange · every craft gives a point"]
 	elseif info.kind == "formula" then
-		return L["formula · yellow and grey skill"]
+		return info.yellow and info.grey and (L["yellow at %d, grey at %d"]):format(info.yellow, info.grey) or nil
 	elseif info.kind == "color" and info.n then
 		return (L["measured · %d of your crafts"]):format(info.n)
 	end
@@ -71,7 +71,7 @@ function LevelPage.View(r, ctx)
 	view.chanceText, view.chanceColor = MK.ChanceText(r.chance, info.kind)
 	if not view.chanceText then
 		view.chanceText, view.chanceColor = L["no data"], "text3"
-		t.chance = { L["No chance yet"], (L["Not enough crafts recorded yet (%d, need %d), and no yellow/grey thresholds for a formula."])
+		t.chance = { L["No chance yet"], (L["This recipe's yellow and grey skill are unknown, and only %d of the %d crafts needed are recorded."])
 			:format(info.n or 0, ns.Leveling.MIN_CRAFTS) }
 	end
 	if r.costComplete then
@@ -145,7 +145,7 @@ local function DrawChance(b, r, ctx)
 end
 
 local SORT_NOTES = {
-	perSkill = L["earning recipes first, then the cheapest per point"],
+	perSkill = L["earning recipes by chance, then the rest by cost per point"],
 	name = L["by name"], chance = L["by chance"], cost = L["by cost"], saleValue = L["by sale"], netEarn = L["by net per craft"],
 }
 
@@ -243,7 +243,6 @@ function LevelPage.Model(ctx)
 		values[i] = r.perSkill
 	end
 	ctx.railMax = Style.SharedScale(values)
-	local crafts = ns.CraftsRecorded and ns.CraftsRecorded() or 0
 	return {
 		rows = rows,
 		hero = LevelPage.Hero(rows),
@@ -252,8 +251,8 @@ function LevelPage.Model(ctx)
 		listNote = MK.SortNote(M.Page("level"), SORT_NOTES)
 			.. (M.IsDocked(ctx) and (" · " .. L["Sale: AH after cut when it passes your AH rule, else vendor"]) or ""),
 		empty = L["No known recipe at your skill gives skill-ups. Learn new ones on the Learn page."],
-		footer = L["Chance: from the recipe's yellow and grey skill (orange 100%, grey 0%). Grey recipes are left out."],
-		footerRight = MK.BasisNote("level", rows) .. " · " .. (L["%d crafts recorded"]):format(crafts),
+		footer = L["Chance: 100% until the recipe turns yellow, then it falls to 0% at grey. Grey recipes are left out."],
+		footerRight = MK.BasisNote("level", rows),
 	}
 end
 
@@ -581,7 +580,7 @@ function PlanPage.Model(ctx)
 		listTitle = docked and (L["%d steps"]):format(#plan.steps) or (L["%d steps to %d"]):format(#plan.steps, plan.reached),
 		listNote = not docked and PlanPage.ListNote(plan) or nil,
 		empty = L["Nothing to plan: no recipe gives a point between your skill and the target."],
-		footer = L["Each point: the lowest (mats - sale) / chance, plus 1/6 of the learn fee. Mats you have count at AH value."],
+		footer = L["Each point: best earner, else lowest cost per point, plus 1/6 of the learn fee. Own mats count at AH value."],
 		footerRight = table.concat(right, " · "),
 	}
 end

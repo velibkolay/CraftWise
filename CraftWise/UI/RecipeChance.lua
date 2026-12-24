@@ -79,7 +79,6 @@ end
 local KIND_TEXT = {
 	orange = "orange: every craft gives a point",
 	color = "your crafts at this colour",
-	formula = "formula from the recipe's yellow and grey skill",
 }
 
 local function OnRecipeEnter(_, button, data)
@@ -97,13 +96,16 @@ local function OnRecipeEnter(_, button, data)
 	end
 	GameTooltip:AddDoubleLine("CraftWise: skill-up chance", text, 0.31, 0.7, 1, 1, 1, 1)
 	local detail = KIND_TEXT[how.kind] or ""
+	if how.kind == "formula" and how.yellow and how.grey then
+		detail = ("yellow at %d, grey at %d"):format(how.yellow, how.grey)
+	end
 	if how.n and how.kind == "color" then
 		detail = ("%s (%d of %d)"):format(detail, how.ups, how.n)
 	end
 	GameTooltip:AddLine(detail, 0.6, 0.6, 0.65, true)
 	if how.kind == "formula" then
 		if (how.n or 0) > 0 then
-			GameTooltip:AddLine(("Your crafts here: %d of %d"):format(how.ups or 0, how.n), 0.6, 0.6, 0.65, true)
+			GameTooltip:AddLine(("Your own crafts at this stage: %d of %d gave a point"):format(how.ups or 0, how.n), 0.6, 0.6, 0.65, true)
 		end
 		local overtime = ns.Leveling.OvertimeText(p)
 		if overtime then

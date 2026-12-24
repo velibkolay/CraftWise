@@ -148,12 +148,17 @@ function Leveling.WithOvertime(p, rank)
 	return math.min(1, p * (1 + 0.04 * rank))
 end
 
--- "With Working Overtime 3/5: about 45% (estimate)", or nil when the rank is unreadable or 0.
+-- "With Working Overtime 3/5: about 45% (estimate, not in the figures)", or nil when the rank is unreadable, 0
+-- or the rounded figure would equal the base one.
 function Leveling.OvertimeText(p)
 	local rank = ns.WorkingOvertimeRank and ns.WorkingOvertimeRank()
 	local with = Leveling.WithOvertime(p, rank)
 	if with then
-		return ("With Working Overtime %d/5: about %d%% (estimate)"):format(rank, math.floor(with * 100 + 0.5))
+		local shown = math.floor(with * 100 + 0.5)
+		if shown == math.floor(p * 100 + 0.5) then
+			return nil -- nothing to add: a 100% recipe gets no line
+		end
+		return ("With Working Overtime %d/5: about %d%% (estimate, not in the figures)"):format(rank, shown)
 	end
 end
 

@@ -485,11 +485,11 @@ it("Level up rows: chance bar and percent (no ~ since #472), cost, sale, net and
 	eq(bracers.view.cells.perSkill, "−20c"); eq(bracers.view.colors.perSkill, "danger")
 	local gloves = Row(ns, "level", R_GLOVES)
 	eq(gloves.view.chanceText, "50%")
-	eq(M.Frame().listBar.note.text, "earning recipes first, then the cheapest per point")
+	eq(M.Frame().listBar.note.text, "earning recipes by chance, then the rest by cost per point")
 	eq(M.SlotsOf("level").listTools.note.text, "Sale: AH after cut when it passes your AH rule, else vendor")
 	assert(M.Frame().foot.left.text:find("Grey recipes are left out.", 1, true))
 	local text = Make.CaptureTooltip(function() assert(Make.Hover(ns, "level", R_BELT)) end)
-	assert(text:find("Formula: (grey - skill) / (grey - yellow) = (125 - 100) / (125 - 95) = 83%.", 1, true), text)
+	assert(text:find("Formula: (grey - skill) / (grey - yellow) = 25 / 30 = 83%.", 1, true), text)
 end)
 
 it("Level up hero: the first row with its chance and per skill-up", function()
@@ -500,13 +500,13 @@ it("Level up hero: the first row with its chance and per skill-up", function()
 	assert(Plain(f.hero.sub.text):find("earns +1s 50c per craft", 1, true), f.hero.sub.text)
 	eq(f.hero.figureLabel.text, "Per skill-up")
 	local slot = M.SlotsOf("level").hero
-	eq(slot.pct.text, "83%"); eq(slot.note.text, "formula · yellow and grey skill")
+	eq(slot.pct.text, "83%"); eq(slot.note.text, "yellow at 95, grey at 125")
 	assert(math.abs(slot.fill.width - slot.barWidth * 25 / 30) < 1e-6)
 	-- a hero that earns: the belt alone
 	local h = M.LevelPage.Hero({ (Row(ns, "level", R_BELT)) })
 	eq(h.name, "Test Belt")
 	assert(Plain(h.sub):find("Yellow · earns +1s 50c per craft after selling it", 1, true), h.sub)
-	eq(h.chanceNote, "formula · yellow and grey skill")
+	eq(h.chanceNote, "yellow at 95, grey at 125")
 end)
 
 ----------------------------------------------------------------------------------------------------

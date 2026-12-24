@@ -103,11 +103,11 @@ it("Make › Level up: sorted best first, chance bars, the maths in the tooltip"
 	eq(f.hero.label.text, "Best skill-up right now"); eq(f.hero.name.text, "Murloc Scale Belt")
 	eq(f.hero.figureLabel.text, "Per skill-up"); eq(f.hero.figure.text, "+" .. ns.FormatCoins(90))
 	eq(ns.Main.SlotsOf("level").hero.pct.text, "83%")
-	eq(ns.Main.SlotsOf("level").hero.note.text, "formula · yellow and grey skill")
+	eq(ns.Main.SlotsOf("level").hero.note.text, "yellow at 95, grey at 125")
 	-- a measured hero that earns: the belt alone
 	local h = ns.Main.LevelPage.Hero({ r })
 	eq(h.name, "Murloc Scale Belt"); eq(h.figure, "+" .. ns.FormatCoins(90))
-	eq(h.chanceNote, "formula · yellow and grey skill")
+	eq(h.chanceNote, "yellow at 95, grey at 125")
 	-- sort by every column without errors
 	for _, h in ipairs(list.headers) do
 		if h.col and h.col.sort then h.scripts.OnClick(h) end
@@ -127,7 +127,7 @@ it("Make › Level up: sorted best first, chance bars, the maths in the tooltip"
 		end
 	end
 	eq(estimates, 2)
-	eq(f.foot.left.text, "Chance: from the recipe's yellow and grey skill (orange 100%, grey 0%). Grey recipes are left out.")
+	eq(f.foot.left.text, "Chance: 100% until the recipe turns yellow, then it falls to 0% at grey. Grey recipes are left out.")
 end)
 
 it("shows the chance next to each recipe in the game's profession window", function()
@@ -307,8 +307,10 @@ it("Working Overtime in the tooltip text only: unreadable, 0 and 5 ranks; the fi
 	C_Traits = { GetConfigIDByTreeID = function() return 7 end, GetNodeInfo = function() return { currentRank = 0 } end }
 	eq(L.OvertimeText(0.5), nil, "nothing spent")
 	C_Traits = { GetConfigIDByTreeID = function() return 7 end, GetNodeInfo = function() return { currentRank = 5 } end }
-	eq(L.OvertimeText(0.3), "With Working Overtime 5/5: about 36% (estimate)")
-	eq(L.OvertimeText(0.95), "With Working Overtime 5/5: about 100% (estimate)", "capped at 100%")
+	eq(L.OvertimeText(0.3), "With Working Overtime 5/5: about 36% (estimate, not in the figures)")
+	eq(L.OvertimeText(0.95), "With Working Overtime 5/5: about 100% (estimate, not in the figures)", "capped at 100%")
+	eq(L.OvertimeText(1), nil, "a 100% recipe: the rounded figure would not change, so no line")
+	eq(L.OvertimeText(0.98), "With Working Overtime 5/5: about 100% (estimate, not in the figures)", "98% to 100% is a change")
 	local p = L.Chance(6702, 1, 100, L.Pools())
 	eq(p, (125 - 100) / (125 - 95), "the chance itself ignores the rank")
 	-- ranking and plans read Leveling.Chance only
