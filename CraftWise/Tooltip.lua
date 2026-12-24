@@ -199,7 +199,7 @@ end
 -- Recipes you know that make this item, with your recorded skill-ups.
 local function SkillUpLine(itemID)
 	local crafts, ups = 0, 0
-	for _, prof in pairs(ns.charDB and ns.charDB.professions or {}) do
+	for _, prof in pairs(ns.LiveProfessions()) do
 		for recipeID, recipe in pairs(prof.recipes) do
 			if recipe.output and recipe.output.itemID == itemID then
 				local n, u = ns.SkillUpStats(recipeID)
@@ -225,7 +225,7 @@ function ns.TrackedBalanceLines(itemID)
 	end
 	for _, recipeID in ipairs(tracked) do
 		local recipe
-		for _, prof in pairs(ns.charDB.professions) do
+		for _, prof in pairs(ns.LiveProfessions()) do
 			recipe = recipe or prof.recipes[recipeID]
 		end
 		local reagents = recipe and recipe.reagents or ns.RecipeFallback(recipeID)
@@ -290,7 +290,7 @@ local maxBuyCache, reagentUse = {}, nil
 local function ReagentUse()
 	if not reagentUse then
 		reagentUse = {}
-		for _, prof in pairs(ns.charDB and ns.charDB.professions or {}) do
+		for _, prof in pairs(ns.LiveProfessions()) do
 			for recipeID, recipe in pairs(prof.recipes) do
 				if recipe.learned then
 					local reagents, output = recipe.reagents, recipe.output

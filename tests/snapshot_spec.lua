@@ -339,6 +339,21 @@ it("professions: refreshed cap after Expert, Fishing without a window (#65)", fu
 	eq(fishing.line, 356); eq(fishing.cached, false); eq(fishing.recipesKnown, nil); eq(fishing.scanned, nil)
 end)
 
+it("professions: an unlearned profession is left out, its recipes stay cached (#470)", function()
+	local ns, stub = Load()
+	SmallCharacter(ns, stub) -- Leatherworking cached with recipes
+	ns.charDB.professions[393] = { name = "Skinning", skill = 228, maxSkill = 300, recipes = {} }
+	local client = { [1] = { "Leatherworking", 136247, 125, 225, 165 } }
+	GetProfessions = function() return 1 end
+	GetProfessionInfo = function(i) local p = client[i]; if p then return p[1], p[2], p[3], p[4], 0, 0, p[5] end end
+	stub.Fire("SKILL_LINES_CHANGED")
+	GetProfessions = nil
+	assert(ns.charDB.professions[393].unlearnedAt, "marked")
+	local snap = ns.Snapshot.Build()
+	eq(#snap.professions, 1); eq(snap.professions[1].name, "Leatherworking")
+	assert(ns.charDB.professions[165].recipes[1], "recipes kept")
+end)
+
 it("location: subzone and the minimap's zone text; no subzone is stored as \"\" (#78)", function()
 	local ns, stub = Load()
 	SmallCharacter(ns, stub)

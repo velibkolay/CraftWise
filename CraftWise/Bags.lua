@@ -31,7 +31,7 @@ end
 -- Item IDs used as reagents by recipes the character knows.
 local function ReagentSet()
 	local set = {}
-	for _, prof in pairs(ns.charDB and ns.charDB.professions or {}) do
+	for _, prof in pairs(ns.LiveProfessions()) do
 		for _, recipe in pairs(prof.recipes) do
 			if recipe.learned then
 				for _, r in ipairs(recipe.reagents or {}) do

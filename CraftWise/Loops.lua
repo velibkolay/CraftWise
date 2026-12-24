@@ -394,7 +394,7 @@ end
 function Loops.Check()
 	local all = {}
 	local settings = Settings()
-	for professionID in pairs(ns.charDB and ns.charDB.professions or {}) do
+	for professionID in pairs(ns.LiveProfessions()) do
 		local rows = ns.BuildRows(professionID, settings.includeUnlearned, "profit")
 		for _, f in ipairs(Loops.Finds(rows, { includeUnlearned = settings.includeUnlearned, min = Loops.MinProfit(),
 			professionID = professionID })) do

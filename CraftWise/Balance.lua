@@ -248,7 +248,7 @@ function Balance.Makers()
 		return makersIndex
 	end
 	local index = {}
-	for _, prof in pairs(ns.charDB and ns.charDB.professions or {}) do
+	for _, prof in pairs(ns.LiveProfessions()) do
 		for recipeID, recipe in pairs(prof.recipes or {}) do
 			if recipe.learned then
 				local reagents, output = recipe.reagents, recipe.output

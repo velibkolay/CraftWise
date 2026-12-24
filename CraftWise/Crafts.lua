@@ -674,7 +674,7 @@ local function ClientSkills()
 end
 
 local function RecipeOwner(recipeID)
-	for professionID, prof in pairs(ns.charDB and ns.charDB.professions or {}) do
+	for professionID, prof in pairs(ns.LiveProfessions()) do
 		if prof.recipes[recipeID] then
 			return professionID, prof.recipes[recipeID]
 		end

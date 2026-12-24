@@ -308,6 +308,72 @@ it("refreshes skill and max skill of every profession without a window, Fishing 
 	eq(n, 2, "one entry per profession")
 end)
 
+-- #470: a profession the client no longer lists is marked unlearned (kept, not deleted); never on a list
+-- that is empty or partly unreadable.
+local function KitchenCache(ns)
+	ns.charDB.professions[393] = { name = "Skinning", skill = 228, maxSkill = 300, recipes = {} }
+	ns.charDB.professions[197] = { name = "Tailoring", skill = 285, maxSkill = 300,
+		recipes = { [1] = { learned = true, name = "Bolt" } } }
+end
+
+it("marks a cached profession missing from a full client list as unlearned, keeps it (#470)", function()
+	local ns, stub = LoadAddon()
+	KitchenCache(ns)
+	ClientProfessions({ [1] = { name = "Tailoring", icon = 1, skill = 285, max = 300, line = 197 } })
+	local notified = 0
+	ns.Listen("PROFESSIONS_CHANGED", function() notified = notified + 1 end)
+	stub.Fire("SKILL_LINES_CHANGED")
+	assert(ns.charDB.professions[393].unlearnedAt, "Skinning marked")
+	eq(ns.charDB.professions[393].skill, 228, "entry kept")
+	eq(ns.charDB.professions[197].unlearnedAt, nil)
+	eq(notified, 1)
+	eq(ns.LiveProfessions()[393], nil); assert(ns.LiveProfessions()[197])
+	local ids = ns.Main.ProfessionIDs()
+	eq(#ids, 1); eq(ids[1], 197)
+	stub.Fire("SKILL_LINES_CHANGED") -- the mark is set once, not moved on every event
+	local at = ns.charDB.professions[393].unlearnedAt
+	stub.Fire("SKILL_LINES_CHANGED")
+	eq(ns.charDB.professions[393].unlearnedAt, at); eq(notified, 1)
+end)
+
+it("an empty client list marks nothing (#470)", function()
+	local ns, stub = LoadAddon()
+	KitchenCache(ns)
+	ClientProfessions({})
+	stub.Fire("PLAYER_LOGIN")
+	eq(ns.charDB.professions[393].unlearnedAt, nil); eq(ns.charDB.professions[197].unlearnedAt, nil)
+end)
+
+it("a list with an unreadable entry marks nothing (#470)", function()
+	local ns, stub = LoadAddon()
+	KitchenCache(ns)
+	ClientProfessions({ [1] = { name = "Tailoring", icon = 1, skill = 285, max = 300, line = 197 },
+		[2] = { name = "Mining", icon = 2, skill = 203, max = 300 } }) -- no skill line: unreadable
+	stub.Fire("SKILL_LINES_CHANGED")
+	eq(ns.charDB.professions[393].unlearnedAt, nil)
+	ClientProfessions({ [1] = { name = "Tailoring", icon = 1, skill = 285, max = 300, line = 197 },
+		[2] = { name = "Mining", icon = 2, skill = 203, max = 300, line = 186 } })
+	issecretvalue = function(v) return v == 203 end
+	stub.Fire("SKILL_LINES_CHANGED")
+	eq(ns.charDB.professions[393].unlearnedAt, nil, "secret value")
+end)
+
+it("relearning clears the mark; so does an open profession window (#470)", function()
+	local ns, stub = LoadAddon()
+	KitchenCache(ns)
+	ns.charDB.professions[393].unlearnedAt = 100
+	ClientProfessions({ [1] = { name = "Tailoring", icon = 1, skill = 285, max = 300, line = 197 },
+		[2] = { name = "Skinning", icon = 2, skill = 1, max = 75, line = 393 } })
+	stub.Fire("SKILL_LINES_CHANGED")
+	eq(ns.charDB.professions[393].unlearnedAt, nil); eq(ns.charDB.professions[393].skill, 1)
+	assert(ns.LiveProfessions()[393])
+	ns.charDB.professions[393].unlearnedAt = 100
+	stub.profession = { id = 393, name = "Skinning", skill = 1, max = 75, recipes = {
+		[8617] = { info = { name = "Skin", learned = true } } } }
+	stub.Fire("TRADE_SKILL_SHOW")
+	eq(ns.charDB.professions[393].unlearnedAt, nil)
+end)
+
 it("the profession dropdown shows the refreshed skill; Fishing is not in it; Learn uses the new skill (#65)", function()
 	local ns, stub = LoadAddon()
 	cooking(stub)

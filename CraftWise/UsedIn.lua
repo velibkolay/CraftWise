@@ -29,7 +29,7 @@ function ns.UsedInStep(maxRecipes)
 	end
 	if not building then
 		building = { index = {}, seen = {} }
-		for professionID, prof in pairs(ns.charDB and ns.charDB.professions or {}) do
+		for professionID, prof in pairs(ns.LiveProfessions()) do
 			local skillLine = ns.SkillLineOf(professionID)
 			for recipeID, recipe in pairs(prof.recipes) do
 				if ns.RecipeBelongs(professionID, recipeID) then
@@ -69,7 +69,7 @@ end)
 
 local englishNames
 local function ProfessionName(skillLine)
-	for professionID, prof in pairs(ns.charDB and ns.charDB.professions or {}) do
+	for professionID, prof in pairs(ns.LiveProfessions()) do
 		if ns.SkillLineOf(professionID) == skillLine and prof.name then
 			return prof.name, professionID
 		end

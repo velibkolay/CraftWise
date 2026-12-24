@@ -794,7 +794,7 @@ function M.RefreshScope()
 		return
 	end
 	local lines = db.scope.skillLines
-	for professionID, prof in pairs(ns.charDB and ns.charDB.professions or {}) do
+	for professionID, prof in pairs(ns.LiveProfessions()) do
 		lines[ns.SkillLineOf(professionID)] = true
 		for _, recipe in pairs(prof.recipes or {}) do
 			AddRecipeItems(recipe.reagents, recipe.output)

@@ -19,7 +19,7 @@ end
 -- Recipe IDs by exact name, across every cached profession. Ambiguous names map to false.
 local function NameIndex()
 	local index = {}
-	for _, prof in pairs(ns.charDB and ns.charDB.professions or {}) do
+	for _, prof in pairs(ns.LiveProfessions()) do
 		for recipeID, recipe in pairs(prof.recipes) do
 			if recipe.name then
 				if index[recipe.name] == nil then
@@ -34,7 +34,7 @@ local function NameIndex()
 end
 
 local function IsCachedRecipe(recipeID)
-	for _, prof in pairs(ns.charDB and ns.charDB.professions or {}) do
+	for _, prof in pairs(ns.LiveProfessions()) do
 		if prof.recipes[recipeID] then
 			return true
 		end
@@ -48,7 +48,7 @@ local function LineOfSkill(skillName)
 	if type(skillName) ~= "string" or skillName == "" then
 		return nil
 	end
-	for professionID, prof in pairs(ns.charDB and ns.charDB.professions or {}) do
+	for professionID, prof in pairs(ns.LiveProfessions()) do
 		if prof.name == skillName then
 			return ns.SkillLineOf(professionID, prof.name)
 		end

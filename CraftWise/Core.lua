@@ -1144,7 +1144,7 @@ SlashCmdList.CRAFTWISE = function(input)
 	end
 	if msg == "debug" then
 		local n = 0
-		for _, prof in pairs(ns.charDB and ns.charDB.professions or {}) do
+		for _, prof in pairs(ns.LiveProfessions()) do
 			local count = 0
 			for _ in pairs(prof.recipes) do
 				count = count + 1
