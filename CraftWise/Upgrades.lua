@@ -306,7 +306,7 @@ end
 -- in its slot. Section "craft" of the Upgrades view.
 function ns.UpgradeRows()
 	local candidates, order = {}, {}
-	for professionID, prof in pairs(ns.charDB and ns.charDB.professions or {}) do
+	for professionID, prof in pairs(ns.LiveProfessions()) do
 		for _, r in ipairs(ns.BuildRows(professionID, true, "upgrades")) do
 			local itemID = not r.noItemOutput and r.outputItemID
 			if itemID then

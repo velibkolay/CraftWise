@@ -1572,3 +1572,8 @@ No TOC change (the page lives in `UI/Main/Pages/LevelUp.lua`, the logic in `Leve
 - [ ] Add N to basket on a known step puts N crafts in Make › Basket.
 - [ ] Prices: with TSM loaded, a craft counts as an AH sale for at most 1.5 days of region sales, the rest at the vendor (the opened step says which); without TSM every sale counts at the vendor. A reagent with one very cheap listing does not make the plan cheaper (bulk price = the higher of the quote and the TSM/typical median).
 - [ ] Docked layout: the list bar shows "To", "Learn to" and Learnable without covering the title ("4 steps"); rows show the recipe, skill range, crafts and "buy ..." with the net right. Open a step: the learn and sale lines end in "..." inside the card, the shopping shows Item, Buy and Total only, all inside the card (the UI preview cannot draw the docked layout yet).
+
+## Unlearned profession (#470)
+No TOC change; `/reload` is enough.
+- [ ] Unlearn a profession (Kitchenchant: Skinning), then `/reload`: `/craftwise debug` no longer lists it, the Make profession dropdown and the snapshot (next logout/upload) leave it out. Right after login with the client list still empty nothing disappears.
+- [ ] Learn it again: it is listed again at once (no window needed), with its old recipes.

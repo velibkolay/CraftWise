@@ -237,7 +237,7 @@ end
 -- Crafting professions the character has (with or without recipes cached), by name.
 function M.ProfessionIDs()
 	local ids = {}
-	for id, prof in pairs(ns.charDB and ns.charDB.professions or {}) do
+	for id, prof in pairs(ns.LiveProfessions()) do
 		if prof.name and not (ns.IsGathering and ns.IsGathering(id)) then
 			ids[#ids + 1] = id
 		end

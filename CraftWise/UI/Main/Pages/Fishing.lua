@@ -137,7 +137,7 @@ end
 
 -- "Fishing 225" from the cached professions, or nil.
 function P.SkillText()
-	for id, prof in pairs(ns.charDB and ns.charDB.professions or {}) do
+	for id, prof in pairs(ns.LiveProfessions()) do
 		if ns.SkillLineOf and ns.SkillLineOf(id, prof.name) == P.FISHING_LINE then
 			local skill = ns.ProfessionSkill and ns.ProfessionSkill(id) or prof.skill
 			return skill and ("%s %d"):format(prof.name or L["Fishing"], skill) or nil

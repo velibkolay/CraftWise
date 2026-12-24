@@ -177,7 +177,7 @@ end
 -- has gathering professions and Fishing. `scanned` = when the recipe cache was last filled.
 function S.Professions()
 	local list, byLine = {}, {}
-	for professionID, prof in pairs(ns.charDB and ns.charDB.professions or {}) do
+	for professionID, prof in pairs(ns.LiveProfessions()) do
 		local line = ns.SkillLineOf and ns.SkillLineOf(professionID) or professionID
 		local known = {}
 		for recipeID, r in pairs(prof.recipes or {}) do

@@ -149,6 +149,7 @@ function ns.ScanProfession()
 	end
 	local prof = profs[base.professionID] or { recipes = {} }
 	profs[base.professionID] = prof
+	prof.unlearnedAt = nil -- an open profession window means the character has it (#470)
 	-- Learned since the last scan (#107): only against a scan that read recipes, so the first scan
 	-- of a profession doesn't list everything known as new.
 	local after = next(prof.recipes) ~= nil and prof.scannedAt or nil
@@ -230,7 +231,7 @@ ns.On("NEW_RECIPE_LEARNED", function(_, recipeID)
 	end
 	local line = ns.RecipeLine(recipeID)
 	ns.NoteLearned(recipeID, "event", time(), nil, line)
-	for professionID, prof in pairs(ns.charDB.professions or {}) do
+	for professionID, prof in pairs(ns.LiveProfessions()) do
 		local recipe = prof.recipes and prof.recipes[recipeID]
 		if recipe and not recipe.learned and (line == nil or ns.SkillLineOf(professionID) == line) then
 			recipe.learned = true
@@ -256,6 +257,19 @@ local function CachedKey(profs, line)
 	end
 end
 
+-- The professions the character has now (#470): the cache without the entries marked unlearned. A
+-- marked entry keeps its recipes (history), but is no profession any more: it is left out of the
+-- snapshot, the dropdowns, Leveling and the profit tables. Fresh table; callers only read it.
+function ns.LiveProfessions()
+	local out = {}
+	for professionID, prof in pairs(ns.charDB and ns.charDB.professions or {}) do
+		if not prof.unlearnedAt then
+			out[professionID] = prof
+		end
+	end
+	return out
+end
+
 function ns.RefreshProfessionSkills()
 	if not (ns.charDB and GetProfessions and GetProfessionInfo) then
 		return false
@@ -263,6 +277,8 @@ function ns.RefreshProfessionSkills()
 	local profs = ns.charDB.professions
 	local indices = { GetProfessions() }
 	local changed = false
+	local membership = false -- a profession was marked or cleared: caches built from the recipes are stale
+	local seen, complete = {}, true -- skill lines in the client's list; false once an index is unreadable
 	for i = 1, 6 do -- primary 1, primary 2, archaeology, fishing, cooking, first aid; nil where none
 		local index = indices[i]
 		if index then
@@ -270,6 +286,7 @@ function ns.RefreshProfessionSkills()
 			if ok and name and skillLine and not (Secret(name) or Secret(skill) or Secret(maxSkill) or Secret(skillLine))
 				and ns.IsProfessionEntry(skillLine, name) then
 				local line = ns.SkillLineOf(skillLine, name)
+				seen[line] = true
 				local key = CachedKey(profs, line)
 				if not key then
 					key = line
@@ -278,6 +295,10 @@ function ns.RefreshProfessionSkills()
 				end
 				local prof = profs[key]
 				prof.recipes = prof.recipes or {}
+				if prof.unlearnedAt then -- relearned (#470)
+					prof.unlearnedAt = nil
+					changed, membership = true, true
+				end
 				local new = { name = name, icon = icon, skill = skill, maxSkill = maxSkill }
 				for field, value in pairs(new) do
 					if prof[field] ~= value then
@@ -285,8 +306,23 @@ function ns.RefreshProfessionSkills()
 						changed = true
 					end
 				end
+			else
+				complete = false
 			end
 		end
+	end
+	-- A list read in full with at least one profession (an empty or partly unreadable list, as right after
+	-- login, marks nothing): an entry whose line is not in it was unlearned (#470).
+	if complete and next(seen) then
+		for professionID, prof in pairs(profs) do
+			if not prof.unlearnedAt and not seen[ns.SkillLineOf(professionID, prof.name)] then
+				prof.unlearnedAt = time()
+				changed, membership = true, true
+			end
+		end
+	end
+	if membership then
+		ns.Notify("RECIPES_CHANGED")
 	end
 	if changed then
 		ns.Notify("PROFESSIONS_CHANGED")
@@ -718,7 +754,7 @@ end
 
 -- Marks cached recipes learned right after training, without reopening the profession window.
 local function MarkLearned(recipeID)
-	for _, prof in pairs(ns.charDB and ns.charDB.professions or {}) do
+	for _, prof in pairs(ns.LiveProfessions()) do
 		local recipe = prof.recipes[recipeID]
 		if recipe and not recipe.learned then
 			recipe.learned = true
@@ -733,7 +769,7 @@ function ns.RefreshLearned(recipeID)
 	if recipeID then
 		changed = MarkLearned(recipeID)
 	end
-	for _, prof in pairs(ns.charDB and ns.charDB.professions or {}) do
+	for _, prof in pairs(ns.LiveProfessions()) do
 		for id, recipe in pairs(prof.recipes) do
 			if not recipe.learned and IsSpellKnown(id) then
 				recipe.learned, changed = true, true
@@ -974,7 +1010,7 @@ local makers
 function ns.KnownRecipesFor(itemID)
 	if not makers then
 		makers = {}
-		for _, prof in pairs(ns.charDB and ns.charDB.professions or {}) do
+		for _, prof in pairs(ns.LiveProfessions()) do
 			for recipeID, recipe in pairs(prof.recipes) do
 				-- A spell cooldown (Mooncloth, transmutes) caps a recipe at one unit per cooldown: it can never set the
 				-- price of a reagent, so it is costed at its AH value like a self-gathered mat (#468).

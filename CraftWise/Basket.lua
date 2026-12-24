@@ -706,7 +706,7 @@ function Basket.RunCandidates(opts)
 	local function none()
 		return 0
 	end
-	for professionID in pairs(ns.charDB.professions or {}) do
+	for professionID in pairs(ns.LiveProfessions()) do
 		for _, row in ipairs(ns.BuildRows(professionID, false, "profit")) do
 			local out, qty = row.outputItemID, row.outputQuantity
 			if row.status == "known" and out and qty and qty > 0 and #(row.reagents or {}) > 0 then

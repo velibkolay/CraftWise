@@ -132,7 +132,7 @@ function Music.Professions()
 			end
 		end
 	end
-	for _, prof in pairs(ns.charDB and ns.charDB.professions or {}) do
+	for _, prof in pairs(ns.LiveProfessions()) do
 		if prof.name and not seen[prof.name] then
 			seen[prof.name] = true
 			list[#list + 1] = { name = prof.name, icon = prof.icon, skill = prof.skill, maxSkill = prof.maxSkill }
@@ -146,7 +146,7 @@ end
 
 -- Which profession a cast belongs to: a cached recipe, or a gathering spell named like the profession.
 function Music.ProfessionOfSpell(spellID)
-	for _, prof in pairs(ns.charDB and ns.charDB.professions or {}) do
+	for _, prof in pairs(ns.LiveProfessions()) do
 		if prof.recipes[spellID] then
 			return prof.name
 		end
