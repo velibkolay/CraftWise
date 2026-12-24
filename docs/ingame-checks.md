@@ -1335,7 +1335,7 @@ No new files; `/reload` after copying.
 
 ## Make › Level up: earning first, then the cheapest per point (#364, #472)
 No TOC change; `/reload` is enough.
-- [ ] Cooking around 225 with Monster Omelet known (orange) and Tasty Lion Steak (near grey): Monster Omelet is the hero "Best skill-up right now" and above Tasty Lion Steak in the list, although Lion Steak's "Per skill-up" figure is larger. The list note says "earning recipes by chance, then the rest by cost per point". Rows that earn money or cost nothing come first (highest chance first, then the most earned per craft); then the rows that cost money, lowest cost per point first (cost per craft / chance), then the higher chance; rows without a figure last.
+- [ ] Cooking around 225 with Monster Omelet known (orange) and Tasty Lion Steak (near grey): Monster Omelet is the hero "Best skill-up right now" and above Tasty Lion Steak in the list, although Lion Steak's "Per skill-up" figure is larger. The list note says "earning recipes by chance, then the rest by cost per point, cooldowns last". Rows that earn money or cost nothing come first (highest chance first, then the most earned per craft); then the rows that cost money, lowest cost per point first (cost per craft / chance), then the higher chance; rows without a figure last.
 - [ ] Click the "Per skill-up" header: the order reverses (rows without a figure still last); click again: back to the ranking. Other headers sort plainly.
 
 ## The other machine's characters in the addon (#243)

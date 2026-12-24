@@ -38,12 +38,11 @@ function Leveling.Stage(skill, yellow, grey)
 	return math.max(1, math.min(Leveling.BINS, stage))
 end
 
--- Recorded crafts pooled three ways: per recipe and stage, per stage (all recipes of the same
--- profession), per client colour (yellow 1 / green 2) of the same profession for recipes without
--- thresholds. Pools never mix professions (#44): a Cooking craft says nothing about the chance of a
+-- Recorded crafts pooled two ways: per recipe and stage (shown beside the formula), per client colour
+-- (yellow 1 / green 2) of the same profession for recipes without thresholds. Pools never mix professions (#44): a Cooking craft says nothing about the chance of a
 -- Leatherworking one. A recipe whose profession is unknown joins only its own per-recipe pool.
 local function Pools()
-	local byRecipeStage, byStage, byColor = {}, {}, {}
+	local byRecipeStage, byColor = {}, {}
 	local function add(t, key, n, ups)
 		local e = t[key] or { n = 0, ups = 0 }
 		t[key] = e
@@ -63,9 +62,6 @@ local function Pools()
 				local stage = Leveling.Stage(skill, yellow, grey)
 				if stage then
 					add(byRecipeStage, recipeID .. ":" .. stage, n, ups)
-					if line then
-						add(byStage, line .. ":" .. stage, n, ups)
-					end
 				end
 				if line and (e.d == 1 or e.d == 2) then
 					add(byColor, line .. ":" .. e.d, n, ups)
@@ -73,7 +69,7 @@ local function Pools()
 			end
 		end
 	end
-	return { recipeStage = byRecipeStage, stage = byStage, color = byColor }
+	return { recipeStage = byRecipeStage, color = byColor }
 end
 Leveling.Pools = Pools
 
@@ -119,7 +115,6 @@ function Leveling.Chance(recipeID, difficulty, skill, pools)
 		-- The formula decides (#472); your own crafts at this stage ride along for display only.
 		local stage = Leveling.Stage(skill, yellow, grey)
 		local own = pools.recipeStage[recipeID .. ":" .. stage]
-		local all = line and pools.stage[line .. ":" .. stage]
 		return Leveling.Formula(skill, yellow, grey), { kind = "formula", stage = stage,
 			skill = skill, yellow = yellow, grey = grey,
 			n = own and own.n or 0, ups = own and own.ups or 0 }

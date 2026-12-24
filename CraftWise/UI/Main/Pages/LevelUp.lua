@@ -145,7 +145,7 @@ local function DrawChance(b, r, ctx)
 end
 
 local SORT_NOTES = {
-	perSkill = L["earning recipes by chance, then the rest by cost per point"],
+	perSkill = L["earning recipes by chance, then the rest by cost per point, cooldowns last"],
 	name = L["by name"], chance = L["by chance"], cost = L["by cost"], saleValue = L["by sale"], netEarn = L["by net per craft"],
 }
 

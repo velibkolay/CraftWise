@@ -485,7 +485,7 @@ it("Level up rows: chance bar and percent (no ~ since #472), cost, sale, net and
 	eq(bracers.view.cells.perSkill, "−20c"); eq(bracers.view.colors.perSkill, "danger")
 	local gloves = Row(ns, "level", R_GLOVES)
 	eq(gloves.view.chanceText, "50%")
-	eq(M.Frame().listBar.note.text, "earning recipes by chance, then the rest by cost per point")
+	eq(M.Frame().listBar.note.text, "earning recipes by chance, then the rest by cost per point, cooldowns last")
 	eq(M.SlotsOf("level").listTools.note.text, "Sale: AH after cut when it passes your AH rule, else vendor")
 	assert(M.Frame().foot.left.text:find("Grey recipes are left out.", 1, true))
 	local text = Make.CaptureTooltip(function() assert(Make.Hover(ns, "level", R_BELT)) end)
