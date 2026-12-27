@@ -435,7 +435,7 @@ it("item buy from CraftWise's panel: the AHBuy target gives the key", function()
 	C_AuctionHouse.MakeItemKey = function(id) return { itemID = id, itemLevel = 5, itemSuffix = 0 } end
 	ns.AHBuy = ns.AHBuy or {}
 	local saved = ns.AHBuy.state
-	ns.AHBuy.state = { target = { kind = "flip", itemID = BOOTS } }
+	ns.AHBuy.state = { target = { kind = "basket", itemID = BOOTS } }
 	C_AuctionHouse.PlaceBid(78, 6000)
 	stub.Fire("AUCTION_HOUSE_PURCHASE_COMPLETED", 78)
 	ns.AHBuy.state = saved

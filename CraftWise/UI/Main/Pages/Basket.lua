@@ -4,11 +4,6 @@
 -- already in your bags. Lines tick off as the bags fill (BAGS_CHANGED). Data and maths: Basket.lua.
 --   AH lines: "Auctionator list" in the list bar builds the shopping list "CraftWise basket" (Auctionator
 --   loaded); without Auctionator an AH line opens to its search string.
---   AH → vendor (#312): after each scan Loops.lua puts the items cheaper at the AH than a vendor pays here
---   (units below the vendor price, the max price per unit to pay, the expected profit). The section is
---   replaced on every scan; open a line to dismiss it until it gets clearly better. Auctionator loaded:
---   the shopping list "CraftWise vendor flips" is rebuilt with each check, without it a line opens to its
---   search string. Lines tick off from the bags. Buying is yours: nothing here buys, bids or confirms.
 --   Vendor lines: open the line while a merchant that sells it is open: one Buy button, one click, that
 --   line's quantity (Basket.Buy). Nothing is bought, listed or confirmed without that click.
 local _, ns = ...
@@ -19,7 +14,7 @@ local Style, L = ns.Style, ns.L
 local B = {}
 M.BasketPage = B
 
-local ORDER = { suggest = -2, intermediate = -1, craft = 0, made = 0.25, flip = 0.5, auction = 1, vendor = 2, unknown = 3, done = 4 }
+local ORDER = { suggest = -2, intermediate = -1, craft = 0, made = 0.25, auction = 1, vendor = 2, unknown = 3, done = 4 }
 
 local COLUMNS = {
 	-- The tick box of a suggestion (#406): a click on it ticks or unticks at once; every other cell opens the row.
@@ -207,22 +202,6 @@ function B.Rows(plan)
 			rows[#rows + 1] = r
 		end
 	end
-	for i, f in ipairs(plan.flips or {}) do
-		local held = ns.Basket.FlipHeld(f)
-		local bought = held >= f.units
-		local r = NewRow("flip", "flip:" .. f.itemID, MK.ItemName(f.itemID), f.itemID, Icon(f.itemID))
-		r.line, r.rank = f, i
-		r.ownTip = B.FlipTip(f)
-		r.order = ORDER.flip + i * 1e-6 -- the list sorts by order, then name: best profit first
-		if bought then
-			r.view.nameColor = "text3"
-			r.view.colors.name = "text3"
-		end
-		local total, color = MK.Signed(f.profit)
-		Fill(r, f.atLeast and (L["%d or more"]):format(f.units) or "×" .. f.units, bought and L["in bags"] or L["AH → vendor"],
-			"≤ " .. ns.FormatCoins(f.maxUnit), total, bought and "text3" or color, bought and "text3" or "text")
-		rows[#rows + 1] = r
-	end
 	ItemRows(plan.split.auction, "auction", L["AH"])
 	ItemRows(plan.split.vendor, "vendor", L["vendor"])
 	ItemRows(plan.split.unknown, "unknown", L["no price"])
@@ -263,17 +242,6 @@ function B.Hero(plan)
 			sub = (L["%d crafts made"]):format(sum.madeTotal),
 			figureLabel = L["Expected profit of the crafts made"], figure = figure, figureColor = color }
 	end
-	local flips = plan.flips or {}
-	if #plan.crafts == 0 and #flips > 0 then
-		local profit = 0
-		for _, f in ipairs(flips) do
-			profit = profit + f.profit
-		end
-		local figure, color = MK.Signed(profit)
-		return { label = label, name = (#flips == 1 and L["1 AH → vendor flip"] or (L["%d AH → vendor flips"]):format(#flips)),
-			nameColor = "text", sub = L["buy at the AH, sell to a vendor"],
-			figureLabel = L["Expected flip profit"], figure = figure, figureColor = color }
-	end
 	if #plan.crafts == 0 then
 		return MK.NoHero(label, L["nothing in it yet. Open an entry in Make › Craft and add it."])
 	end
@@ -310,7 +278,7 @@ function B.Model(ctx)
 		rows = rows,
 		hero = B.Hero(plan),
 		listTitle = (L["%d lines"]):format(#rows),
-		listNote = L["crafts in order (profit per second), AH → vendor, then AH, vendor, in bags"],
+		listNote = L["crafts in order (profit per second), then AH, vendor, in bags"],
 		empty = L["The basket is empty. Open a recipe in Make › Craft and use Add to basket."],
 		footer = L["To buy = reagents of the crafts minus what is in your bags, each at the cheaper of the AH and a vendor"]
 			.. " · " .. L["Prices"] .. ": " .. MK.PriceBasisText(),
@@ -324,7 +292,6 @@ end
 ----------------------------------------------------------------------------------------------------
 
 B.OPEN_HEIGHT = 34
-B.FLIP_OPEN_HEIGHT = 56 -- the flip line has a second row of text (#312)
 
 local function EditBox(owner)
 	local box = CreateFrame("EditBox", nil, owner)
@@ -442,28 +409,6 @@ function B.Open(content, r, ctx)
 			local fs = pool:Text("Small", "text3", (L["Missing for the next craft: %s."]):format(B.MissingText(r.run)))
 			fs:SetPoint("LEFT", open, "RIGHT", 12, 0)
 		end
-	elseif r.kind == "flip" then
-		local f = r.line
-		local held = Bk.FlipHeld(f)
-		local dismiss = pool:Button(L["Dismiss"], function()
-			Bk.DismissFlip(f.itemID)
-		end, { L["Dismiss"], L["Takes the line out until it gets clearly better. Buying it is up to you."] }, 24)
-		dismiss:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -4)
-		local text = (L["%d of %d in your bags."]):format(math.min(held, f.units), f.units)
-		if Bk.HasAuctionator() then
-			text = text .. " " .. (L["Search it in the Auctionator list \"%s\" (max price per unit set)."]):format(Bk.FLIP_LIST_NAME)
-		else
-			local s = Bk.FlipSearchString(f)
-			if s then
-				local box = pool:Take("edit", EditBox)
-				box.cwText = s
-				box:SetText(s)
-				box:SetPoint("LEFT", dismiss, "RIGHT", 12, 0)
-				text = L["Auctionator isn't loaded. Search string to copy:"]
-			end
-		end
-		local fs = pool:Text("Small", "text3", text)
-		fs:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -34)
 	elseif r.kind == "auction" then
 		if Bk.HasAuctionator() then
 			Say(L["Use Auctionator list in the list bar: it builds the shopping list \"CraftWise basket\" from the AH lines."])
@@ -506,18 +451,9 @@ function B.Open(content, r, ctx)
 	end
 end
 
--- What a flip line says when hovered: its count and its price (Style tip: title, lines).
-function B.FlipTip(f)
-	local count = f.atLeast
-		and (L["%d or more units are listed below the vendor price. Only the cheapest eight price steps are stored, so there may be more."]):format(f.units)
-		or (L["%d units are listed below the vendor price."]):format(f.units)
-	return { MK.ItemName(f.itemID), count,
-		(L["Pay at most %s each: a vendor pays %s. The profit is what you keep selling them all to a vendor."]):format(ns.FormatCoins(f.maxUnit), ns.FormatCoins(f.sell)),
-		L["Profit: for each unit below the vendor price, the vendor price minus its AH price."], ns.Loops.EachText(f) }
-end
 
-function B.OpenHeight(r)
-	return r and r.kind == "flip" and B.FLIP_OPEN_HEIGHT or B.OPEN_HEIGHT
+function B.OpenHeight()
+	return B.OPEN_HEIGHT
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -533,260 +469,6 @@ function B.AuctionatorList()
 		ns.Print(why .. ".")
 	end
 end
-
-----------------------------------------------------------------------------------------------------
--- Craft list next to the profession window (#389)
-----------------------------------------------------------------------------------------------------
--- A panel on the right of the profession window (like "To send" at the trade window, TradeFill.lua) lists the crafts
--- of the basket in order: intermediates first, then by profit per craft-second, what is made ticked and last. A click
--- on a line opens the recipe there (C_TradeSkillUI.OpenRecipe); the player presses Create, nothing is crafted from here.
--- It redraws on BASKET_CHANGED (a craft ticked, an entry added) and BAGS_CHANGED, at most 4 times a second. The x hides
--- it until the basket changes next; it is not there while the basket has nothing to craft or tally.
-B.PANEL_WIDTH, B.PANEL_ROWS, B.PANEL_ROW = 290, 12, 20 -- a row is one line (#402)
-B.PANEL_THROTTLE = 0.25
-
--- Pure over the craft list: what the panel says. { title, sub, rows = { { name, count, sub, tick, state, recipeID, tip } },
--- more = lines not shown } | nil when there is nothing to show.
-function B.PanelModel(list)
-	if not list or #list.lines == 0 then
-		return nil
-	end
-	local sum = list.summary
-	local model = { title = L["Craft list"], rows = {} }
-	if sum.done then
-		local text = (L["Done: %d crafts made"]):format(sum.madeTotal)
-		if sum.madeProfit then
-			text = text .. ", " .. (L["expected profit %s"]):format(ns.FormatCoins(math.floor(sum.madeProfit + 0.5)))
-		end
-		model.sub = text
-	else
-		local text = (L["%d crafts left"]):format(sum.left)
-		if sum.profitLeft then
-			text = text .. ", " .. (L["expected profit %s"]):format(ns.FormatCoins(math.floor(sum.profitLeft + 0.5)))
-		end
-		if sum.madeTotal > 0 then
-			text = text .. ", " .. (L["%d made"]):format(sum.madeTotal)
-		end
-		model.sub = text
-	end
-	for i, ln in ipairs(list.lines) do
-		local parts = {}
-		if ln.label then
-			parts[#parts + 1] = L[ln.label]
-		end
-		if ln.profitEach then
-			parts[#parts + 1] = (L["%s each"]):format(ns.FormatCoins(math.floor(ln.profitEach + 0.5)))
-		end
-		parts[#parts + 1] = B.StateText(ln)
-		if ns.Cooldown.ShowFocus(ln.focus, ln.craft and ln.craft.row.cooldown) then
-			parts[#parts + 1] = (L["needs %s"]):format(ln.focus)
-		end
-		if ln.state ~= "ready" and ln.state ~= "made" and #ln.missing > 0 then
-			parts[#parts + 1] = (L["needs %s"]):format(B.MissingText(ln))
-		end
-		-- One line (#402): "Dark Leather Shoulders  0/2  needs 7 Light Leather" = the name, the crafts made of those planned,
-		-- the one thing to do. The kind, the profit each and the state are in the tooltip (`sub`).
-		local todo
-		if ln.state == "made" then
-			todo = L["done"]
-		elseif ln.state ~= "ready" and #ln.missing > 0 then
-			todo = (L["needs %s"]):format(B.MissingText(ln))
-		else
-			todo = B.StateText(ln)
-		end
-		local text = ("%s  %d/%d  %s"):format(ln.name or "", ln.made, ln.planned, todo)
-		model.rows[i] = { name = ln.name, text = text, count = ln.state == "made" and (L["%d made"]):format(ln.made) or B.CountText(ln),
-			sub = table.concat(parts, ", "), tick = ln.left == 0, state = ln.state, recipeID = ln.recipeID,
-			intermediate = ln.kind == "intermediate" }
-	end
-	return model
-end
-
-local panel, dismissed, queued
-
-local function PanelRow(i)
-	local rows = panel.rows
-	if rows[i] then
-		return rows[i]
-	end
-	local r = CreateFrame("Button", nil, panel)
-	r:SetSize(B.PANEL_WIDTH - 24, B.PANEL_ROW - 2)
-	r:SetPoint("TOPLEFT", panel, "TOPLEFT", 12, -(58 + (i - 1) * B.PANEL_ROW))
-	r.hover = r:CreateTexture(nil, "BACKGROUND")
-	r.hover:SetAllPoints(r)
-	Style.Fill(r.hover, Style.C.card)
-	r.hover:Hide()
-	r.tick = r:CreateTexture(nil, "ARTWORK")
-	r.tick:SetSize(14, 14)
-	r.tick:SetPoint("TOPLEFT", r, "TOPLEFT", 0, -2)
-	r.tick:SetTexture("Interface\Buttons\UI-CheckBox-Check")
-	r.name = Style.Text(r, "Small", "text")
-	r.name:SetPoint("TOPLEFT", r, "TOPLEFT", 20, -2)
-	r.name:SetWidth(B.PANEL_WIDTH - 24 - 20)
-	r.name:SetJustifyH("LEFT")
-	r.name:SetWordWrap(false)
-	r:SetScript("OnClick", function(self)
-		if self.recipeID then
-			MK.OpenRecipe(self.recipeID)
-		end
-	end)
-	r:SetScript("OnEnter", function(self)
-		self.hover:Show()
-		Style.ShowTip(self, self.title or "", self.detail or "", L["Click to open the recipe. You press Create yourself."])
-	end)
-	r:SetScript("OnLeave", function(self)
-		self.hover:Hide()
-		Style.HideTip(self)
-	end)
-	rows[i] = r
-	return r
-end
-
-function B.DrawPanel()
-	queued = false
-	if not panel then
-		return
-	end
-	local model = ns.db and B.PanelModel(ns.Basket.CraftList(ns.Basket.Plan(), ns.Holdings.Carried()))
-	if not model or dismissed then
-		panel:Hide()
-		return
-	end
-	panel:Show()
-	panel.sub:SetText(model.sub)
-	local shown = math.min(#model.rows, B.PANEL_ROWS)
-	for i = 1, shown do
-		local row, r = model.rows[i], PanelRow(i)
-		r.recipeID = row.recipeID
-		r.tick:SetShown(row.tick)
-		r.title, r.detail = row.name, row.sub .. " · " .. row.count
-		r.name:SetText(row.text)
-		local c = Style.Color((row.tick and "text3") or "text")
-		r.name:SetTextColor(c[1], c[2], c[3], 1)
-		r:Show()
-	end
-	for i = shown + 1, #panel.rows do
-		panel.rows[i]:Hide()
-	end
-	panel.more:SetText(#model.rows > shown and (L["+%d more in Make > Basket"]):format(#model.rows - shown) or "")
-	panel:SetHeight(58 + shown * B.PANEL_ROW + 26)
-	panel.more:ClearAllPoints()
-	panel.more:SetPoint("TOPLEFT", panel, "TOPLEFT", 12, -(58 + shown * B.PANEL_ROW + 4))
-end
-
--- Redraws soon, once for a burst of events.
-function B.QueuePanel()
-	if not panel or queued then
-		return
-	end
-	queued = true
-	if C_Timer and C_Timer.After then
-		C_Timer.After(B.PANEL_THROTTLE, B.DrawPanel)
-	else
-		B.DrawPanel()
-	end
-end
-
--- Where the panel sits (#397): the spot the player dragged it to (account-wide, settings.craftListPos), else beside the
--- profession window. The saved spot is kept on the screen.
-local function PlacePanel()
-	panel:ClearAllPoints()
-	local pos = ns.db and ns.db.settings.craftListPos
-	if pos and pos.point then
-		panel:SetPoint(pos.point, UIParent, pos.relPoint or pos.point, pos.x or 0, pos.y or 0)
-	else
-		panel:SetPoint("TOPLEFT", ProfessionsFrame, "TOPRIGHT", 4, -30)
-	end
-end
-
-local function SavePanelPosition()
-	local point, _, relPoint, x, y = panel:GetPoint(1)
-	if point and ns.db then
-		ns.db.settings.craftListPos = { point = point, relPoint = relPoint, x = x, y = y }
-	end
-end
-
--- Back beside the profession window (right-click the title, or Settings > Look > Reset window positions).
-function B.ResetPanelPosition()
-	if ns.db then
-		ns.db.settings.craftListPos = {}
-	end
-	if panel then
-		panel:StopMovingOrSizing()
-		PlacePanel()
-	end
-end
-
--- Makes the panel once the profession window exists.
-function B.EnsurePanel()
-	if panel or not (ProfessionsFrame and type(ProfessionsFrame.GetFrameLevel) == "function") then
-		return panel ~= nil
-	end
-	panel = CreateFrame("Frame", "CraftWiseCraftList", ProfessionsFrame)
-	panel:SetSize(B.PANEL_WIDTH, 120)
-	PlacePanel()
-	panel:SetFrameLevel((ProfessionsFrame:GetFrameLevel() or 1) + 5)
-	panel:SetMovable(true)
-	panel:SetClampedToScreen(true)
-	panel.sheet = Style.Sheet(panel, nil, nil, 10, true)
-	-- The title is the handle: left button drags, right click goes back to the default place. Only this strip and the
-	-- rows and buttons take the mouse; the sheet around them does not.
-	panel.handle = CreateFrame("Button", nil, panel)
-	panel.handle:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, 0)
-	panel.handle:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -34, 0)
-	panel.handle:SetHeight(28)
-	panel.handle:RegisterForDrag("LeftButton")
-	panel.handle:RegisterForClicks("RightButtonUp")
-	panel.handle:SetScript("OnDragStart", function()
-		panel:StartMoving()
-	end)
-	panel.handle:SetScript("OnDragStop", function()
-		panel:StopMovingOrSizing()
-		SavePanelPosition()
-	end)
-	panel.handle:SetScript("OnClick", B.ResetPanelPosition)
-	panel.handle:SetScript("OnEnter", function(self)
-		Style.ShowTip(self, L["Craft list"], L["Drag to move. Right-click for the default place."])
-	end)
-	panel.handle:SetScript("OnLeave", function(self)
-		Style.HideTip(self)
-	end)
-	panel.title = Style.Text(panel, "BodyBold", "text")
-	panel.title:SetPoint("TOPLEFT", panel, "TOPLEFT", 12, -10)
-	panel.title:SetText(L["Craft list"])
-	panel.sub = Style.Text(panel, "Small", "text2")
-	panel.sub:SetPoint("TOPLEFT", panel, "TOPLEFT", 12, -30)
-	panel.sub:SetWidth(B.PANEL_WIDTH - 24)
-	panel.sub:SetJustifyH("LEFT")
-	panel.more = Style.Text(panel, "Small", "text3")
-	panel.close = Style.ActionButton(panel, "x", 22, 18)
-	panel.close:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -8, -8)
-	panel.close:SetScript("OnClick", function()
-		dismissed = true
-		panel:Hide()
-	end)
-	panel.rows = {}
-	panel:Hide()
-	B.panel = panel
-	if ProfessionsFrame.HookScript then
-		ProfessionsFrame:HookScript("OnShow", B.QueuePanel)
-	end
-	B.QueuePanel()
-	return true
-end
-
-ns.Listen("BASKET_CHANGED", function()
-	dismissed = false
-	B.QueuePanel()
-end)
-ns.Listen("BAGS_CHANGED", B.QueuePanel)
-ns.On("TRADE_SKILL_SHOW", B.EnsurePanel)
-ns.On("PLAYER_LOGIN", B.EnsurePanel)
-ns.On("ADDON_LOADED", function(_, name)
-	if name == "Blizzard_Professions" then
-		B.EnsurePanel()
-	end
-end)
 
 -- Use ticked / Add ticked: the ticked crafts into the basket, and a line saying so.
 function B.UseTicked(replace)

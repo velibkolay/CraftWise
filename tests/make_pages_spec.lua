@@ -625,7 +625,6 @@ end)
 
 it("Loops: FULL_PRICES runs one debounced check, one toast per check, click opens Make › Craft with Vendor check", function()
 	local ns, stub, M = Load()
-	ns.db.settings.flipAlert = false -- the flips have their own specs (flips_spec.lua)
 	ns.db.vendor[HIDE] = 1
 	ns.Notify("FULL_PRICES"); ns.Notify("FULL_PRICES"); ns.Notify("FULL_PRICES")
 	eq(#ns.LootToast.Lines(), 0, "nothing before the debounce ends")
@@ -1226,7 +1225,6 @@ end)
 
 it("Loops (#345): a single-item price change does not run the check; a full scan, a sync and the button do; the switches still turn it off", function()
 	local ns, stub = Load()
-	ns.db.settings.flipAlert = false
 	ns.db.vendor[HIDE] = 1
 	ns.Notify("PRICES_CHANGED"); ns.Notify("PRICES_CHANGED", "sync"); ns.Notify("PRICES_CHANGED", "vendor")
 	eq(#stub.timers, 0, "PRICES_CHANGED schedules nothing")
@@ -1245,8 +1243,8 @@ it("Loops (#345): a single-item price change does not run the check; a full scan
 	ns.Print = oldPrint
 	eq(#stub.timers, 0)
 	eq(#ns.LootToast.Lines(), 1); eq(printed, "Check done: 2 new.")
-	-- all three checks off: nothing is scheduled
-	ns.db.settings.loopAlert = false; ns.db.settings.flipAlert = false; ns.db.settings.snipeAlert = false
+	-- both checks off: nothing is scheduled
+	ns.db.settings.loopAlert = false; ns.db.settings.snipeAlert = false
 	ns.Notify("FULL_PRICES")
 	eq(#stub.timers, 0, "switched off")
 end)

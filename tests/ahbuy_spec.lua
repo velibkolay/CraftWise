@@ -57,7 +57,7 @@ local function PickAndSearch(ns, stub, line, kind)
 	end
 end
 
-local FLIP = { kind = "flip", itemID = CLOTH, need = 12, maxUnit = 99, sell = 100 }
+local LINE = { kind = "basket", itemID = CLOTH, need = 12, maxUnit = 99 }
 local BASKET = { kind = "basket", itemID = CLOTH, need = 12 } -- no max price: two clicks
 
 ----------------------------------------------------------------------------------------------- plan
@@ -92,7 +92,7 @@ it("Search: one query per call, only with the AH open, a picked line and a ready
 	local AB = ns.AHBuy
 	local ok, why = AB.Search()
 	eq(ok, false); eq(why, "Pick a line first"); eq(#ah.searches, 0)
-	AB.Pick(FLIP)
+	AB.Pick(LINE)
 	stub.throttleReady = false
 	ok, why = AB.Search()
 	eq(ok, false); assert(why:find("Wait"), why); eq(#ah.searches, 0)
@@ -109,7 +109,7 @@ end)
 it("Search: the kind of result that arrives tells commodity from item when the client has no key info", function()
 	local ns, stub = Setup()
 	Commodity(stub, { { 40, 5 } })
-	PickAndSearch(ns, stub, FLIP, "commodity")
+	PickAndSearch(ns, stub, LINE, "commodity")
 	eq(ns.AHBuy.state.isCommodity, true); eq(ns.AHBuy.state.phase, "ready")
 	ItemAuctions(stub, { { 700 } })
 	PickAndSearch(ns, stub, { kind = "basket", itemID = SWORD, need = 1 }, "item")
@@ -215,13 +215,13 @@ end)
 
 ----------------------------------------------------------------------------------------------- fresh list (#335)
 
-local FLIPSWORD = { kind = "flip", itemID = SWORD, need = 3, maxUnit = 800, sell = 1000 }
+local SWORDLINE = { kind = "basket", itemID = SWORD, need = 3, maxUnit = 800 }
 
 it("Fresh list: after a purchase the client's new item list lets the next press buy the next auction, no search in between", function()
 	local ns, stub, ah = Setup()
 	local AB = ns.AHBuy
 	ItemAuctions(stub, { { 700, 1, 77 }, { 720, 1, 78 }, { 740, 1, 79 } })
-	PickAndSearch(ns, stub, FLIPSWORD, "item")
+	PickAndSearch(ns, stub, SWORDLINE, "item")
 	local plan = AB.Refresh()
 	eq(plan.more, 2)
 	eq((AB.Describe(plan, nil, AB.state.phase, AB.state.busy, GetMoney())), "Buy 1 for " .. ns.FormatMoney(700, true) .. " (2 more under max)")
@@ -255,7 +255,7 @@ it("Fresh list: a list from before the purchase is not fresh; one that arrived d
 	local ns, stub, ah = Setup()
 	local AB = ns.AHBuy
 	ItemAuctions(stub, { { 700, 1, 77 }, { 720, 1, 78 } })
-	PickAndSearch(ns, stub, FLIPSWORD, "item")
+	PickAndSearch(ns, stub, SWORDLINE, "item")
 	AB.Refresh(); AB.Click()
 	-- a list during the purchase that still holds auction 77: the old one
 	stub.Fire("ITEM_SEARCH_RESULTS_UPDATED", { itemID = SWORD })
@@ -288,7 +288,7 @@ it("Fresh list: an auction bought this session is skipped even when the list sti
 	local ns, stub, ah = Setup()
 	local AB = ns.AHBuy
 	ItemAuctions(stub, { { 700, 1, 77 }, { 720, 1, 78 } })
-	PickAndSearch(ns, stub, FLIPSWORD, "item")
+	PickAndSearch(ns, stub, SWORDLINE, "item")
 	AB.Refresh(); AB.Click()
 	stub.Fire("AUCTION_HOUSE_PURCHASE_COMPLETED", 77)
 	stub.Fire("ITEM_SEARCH_RESULTS_UPDATED", { itemID = SWORD }) -- the server still listed 77
@@ -316,7 +316,7 @@ it("Fresh list: the buy key takes the same path, one auction per press", functio
 	local ns, stub, ah = Setup()
 	local AB = ns.AHBuy
 	ItemAuctions(stub, { { 700, 1, 77 }, { 720, 1, 78 } })
-	PickAndSearch(ns, stub, FLIPSWORD, "item")
+	PickAndSearch(ns, stub, SWORDLINE, "item")
 	AB.Refresh()
 	local K = AB.KeyBuy
 	eq(K("down"), true); K("up")
@@ -333,7 +333,7 @@ it("Errors: shown with their number, never retried, and a list after an error is
 	local ns, stub, ah = Setup()
 	local AB = ns.AHBuy
 	ItemAuctions(stub, { { 700, 1, 77 }, { 720, 1, 78 } })
-	PickAndSearch(ns, stub, FLIPSWORD, "item")
+	PickAndSearch(ns, stub, SWORDLINE, "item")
 	AB.Refresh(); AB.Click()
 	stub.Fire("AUCTION_HOUSE_SHOW_ERROR", 5)
 	eq(AB.state.phase, "stale"); eq(AB.state.busy, false)
@@ -370,7 +370,7 @@ it("Grouped item row: at a max under the buyout nothing is bought, whatever the 
 	local AB = ns.AHBuy
 	ItemAuctions(stub, { { 1249, 26, 77 } })
 	-- vendor 12s 50c, the 10c minimum per purchase: max 1240
-	local line = { kind = "flip", itemID = SWORD, need = 26, maxUnit = 1240, sell = 1250 }
+	local line = { kind = "basket", itemID = SWORD, need = 26, maxUnit = 1240 }
 	PickAndSearch(ns, stub, line, "item")
 	local plan, why = AB.Refresh()
 	eq(plan, nil); eq(why, "Nothing is listed at or below the max price")
@@ -386,7 +386,7 @@ it("Grouped item row: at or under the max the button says Buy 1 for the buyout a
 	local ns, stub, ah = Setup()
 	local AB = ns.AHBuy
 	ItemAuctions(stub, { { 1249, 26, 77 } })
-	local line = { kind = "flip", itemID = SWORD, need = 26, maxUnit = 1249, sell = 1250 }
+	local line = { kind = "basket", itemID = SWORD, need = 26, maxUnit = 1249 }
 	PickAndSearch(ns, stub, line, "item")
 	local plan = AB.Refresh()
 	eq(plan.units, 1); eq(plan.total, 1249); eq(plan.unitMax, 1249); eq(plan.auctionID, 77)
@@ -524,7 +524,7 @@ it("One click: a click starts and the quote within the max confirms itself, once
 	local ns, stub, ah = Setup()
 	local AB = ns.AHBuy
 	Commodity(stub, { { 40, 5 }, { 90, 10 } })
-	PickAndSearch(ns, stub, FLIP, "commodity")
+	PickAndSearch(ns, stub, LINE, "commodity")
 	local plan = AB.Refresh()
 	eq(AB.Click(), true)
 	eq(table.concat(ah.calls, ","), "start:100:12")
@@ -544,7 +544,7 @@ it("One click: a quote above the max, or a total above units x max, is cancelled
 	local ns, stub, ah = Setup()
 	local AB = ns.AHBuy
 	Commodity(stub, { { 40, 5 }, { 90, 10 } })
-	PickAndSearch(ns, stub, FLIP, "commodity")
+	PickAndSearch(ns, stub, LINE, "commodity")
 	local plan = AB.Refresh()
 	AB.Click()
 	stub.Fire("COMMODITY_PRICE_UPDATED", 100, plan.total)
@@ -562,7 +562,7 @@ it("One click: a quote nothing armed is never confirmed; a line without a max pr
 	local ns, stub, ah = Setup()
 	local AB = ns.AHBuy
 	Commodity(stub, { { 40, 12 } })
-	PickAndSearch(ns, stub, FLIP, "commodity")
+	PickAndSearch(ns, stub, LINE, "commodity")
 	AB.Refresh()
 	-- a quote arrives with no purchase started by a click
 	stub.Fire("COMMODITY_PRICE_UPDATED", 40, 480)
@@ -586,7 +586,7 @@ it("One click: the arm is cleared by an error and by closing the auction house",
 	local ns, stub, ah = Setup()
 	local AB = ns.AHBuy
 	Commodity(stub, { { 40, 12 } })
-	PickAndSearch(ns, stub, FLIP, "commodity")
+	PickAndSearch(ns, stub, LINE, "commodity")
 	AB.Refresh(); AB.Click()
 	stub.Fire("AUCTION_HOUSE_SHOW_ERROR", 1)
 	eq(AB.state.armed, nil)
@@ -602,7 +602,7 @@ it("One click: if the client refuses the confirm outside a click, the second cli
 	local ns, stub, ah = Setup()
 	local AB = ns.AHBuy
 	Commodity(stub, { { 40, 12 } })
-	PickAndSearch(ns, stub, FLIP, "commodity")
+	PickAndSearch(ns, stub, LINE, "commodity")
 	AB.Refresh(); AB.Click()
 	local C = C_AuctionHouse
 	local real = C.ConfirmCommoditiesPurchase
@@ -746,21 +746,17 @@ end)
 
 ----------------------------------------------------------------------------------------------- lines and panel
 
-it("Lines: the flips still missing first (the bags count), then the basket's AH lines", function()
+it("Lines: the basket's AH lines; a flips section an older version saved adds none (#475)", function()
 	local ns, stub = Setup()
 	ns.db.flips = { items = { { itemID = CLOTH, units = 15, atLeast = false, profit = 400, price = 40, sell = 100, maxUnit = 99 } } }
 	local lines = ns.AHBuy.Lines({ split = { auction = { { itemID = SWORD, quantity = 3 } } } })
-	eq(#lines, 2); eq(lines[1].kind, "flip"); eq(lines[1].need, 15); eq(lines[1].maxUnit, 99); eq(lines[2].kind, "basket"); eq(lines[2].need, 3)
-	stub.bags[0] = { { itemID = CLOTH, stackCount = 5, quality = 1 } }
-	lines = ns.AHBuy.Lines({ split = { auction = {} } })
-	eq(lines[1].need, 10, "units in the bags tick off")
-	stub.bags[0] = { { itemID = CLOTH, stackCount = 15, quality = 1 } }
-	eq(#ns.AHBuy.Lines({ split = { auction = {} } }), 0, "bought: the line is done")
+	eq(#lines, 1); eq(lines[1].kind, "basket"); eq(lines[1].need, 3); eq(lines[1].maxUnit, nil)
+	eq(#ns.AHBuy.Lines({ split = { auction = {} } }), 0)
 end)
 
 it("Panel: a click on a line picks and searches it once; Buy shows the exact total and its click is the only way to buy", function()
 	local ns, stub, ah = Setup()
-	ns.db.flips = { items = { { itemID = CLOTH, units = 12, atLeast = false, profit = 400, price = 40, sell = 100, maxUnit = 99 } } }
+	ns.Snipe.Set(CLOTH, 99, 12) -- a snipe line: max 99c each, up to 12
 	Commodity(stub, { { 40, 5 }, { 90, 10 } })
 	local panel = CraftWiseAHPanel
 	assert(panel and panel:IsShown(), "the panel is docked to the AH frame")
@@ -768,7 +764,7 @@ it("Panel: a click on a line picks and searches it once; Buy shows the exact tot
 	ns.AHPanel.Update()
 	local lines = ns.AHPanel.Lines()
 	eq(#lines, 1)
-	eq(ns.AHPanel.LineText(lines[1]), "Linen Cloth ×12 · max " .. ns.FormatMoney(99, true))
+	eq(ns.AHPanel.LineText(lines[1]), "Linen Cloth ×12 · max " .. ns.FormatMoney(99, true) .. " · snipe")
 	eq(#ah.searches, 0, "opening the AH and drawing the panel search nothing")
 	-- the row button
 	local button

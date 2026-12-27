@@ -778,7 +778,7 @@ it("Buy panel (#402): sections open by default only when they have something to 
 	ns.Auctions.RunPostLines = function() return { { itemID = BELT, units = 2, postNow = 2, bags = 3, listed = 0, hours = 8, price = 100, sold = 0, demandText = "" } } end
 	local P = Panel(ns, stub)
 	eq(P.SectionOpen("post"), true, "something to post: open")
-	eq(P.SectionOpen("flips"), false); eq(P.SectionOpen("snipes"), false); eq(P.SectionOpen("run"), false)
+	eq(P.SectionOpen("basket"), false); eq(P.SectionOpen("snipes"), false); eq(P.SectionOpen("run"), false)
 	P.SetSection("post", false)
 	eq(P.SectionOpen("post"), false); eq(ns.db.settings.ahPanel.sections.post, false)
 	P.SetSection("snipes", true)

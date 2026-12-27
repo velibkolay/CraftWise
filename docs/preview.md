@@ -28,6 +28,9 @@ everywhere). First time: `pip install lupa pillow`. You also need Chrome or Edge
 | `level-tooltip` | Make › Level up with the mouse over the lowest-chance formula recipe (13 own crafts seeded, Working Overtime 3/5 stubbed) |
 | `make-tooltip` | Make › Craft with the mouse over the first recipe (the addon's recipe tooltip) |
 | `sale` | the sale alert toast (`ns.AuctionAlert.OnSale`) |
+| `basket` | Make › Basket with three crafts of the sample profession in it |
+| `settings-buying` | Settings › Buying at the AH |
+| `ah-panel` | the CraftWise panel beside the auction house (a plain stand-in for the AH window): basket lines and the snipe list |
 
 More screens are a function in `tools/preview/screens.lua`: `{ help, run = function(ctx) end }` where
 `ctx.ns` is the addon, `ctx.stub` the stubbed client and `ctx.fixture` what the sample data made.

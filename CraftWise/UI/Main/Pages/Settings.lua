@@ -70,9 +70,6 @@ function Set.ResetPositions()
 	if ns.AuctionAlert and ns.AuctionAlert.ResetPosition then
 		ns.AuctionAlert.ResetPosition()
 	end
-	if M.BasketPage and M.BasketPage.ResetPanelPosition then
-		M.BasketPage.ResetPanelPosition() -- the craft list panel (#397)
-	end
 end
 
 function Set.SetScale(v)
@@ -536,45 +533,8 @@ local function Groups()
 			format = function(v) return v > 0 and ns.FormatCoins(v) or "0" end },
 		-- Provisional (#345): the check runs by itself only after a full scan or a sync; this runs it now.
 		{ key = "checkNow", kind = "buttons", label = L["Check now"],
-			sub = L["The vendor loop, flip and snipe check runs by itself after a full scan or a sync; this runs it now."],
+			sub = L["The vendor loop and snipe check runs by itself after a full scan or a sync; this runs it now."],
 			buttons = { { key = "checkNow", text = L["Check now"], onClick = function() ns.Loops.CheckNow() end } } },
-	} }
-
-	groups[#groups + 1] = { key = "flips", label = L["AH to vendor flips"], rows = {
-		{ key = "on", kind = "check", label = L["Flip alert"], text = L["On"],
-			sub = L["After a scan, items that cost less at the AH than a vendor pays: a toast for new or clearly better ones (shared with the loop alert), a section in Make › Basket and the Auctionator list \"CraftWise vendor flips\". Buying stays your click."],
-			get = function() return ns.Loops.FlipEnabled() end,
-			set = function(v) S().flipAlert = v and true or false end },
-		{ key = "min", kind = "stepper", label = L["Smallest profit per item"],
-			sub = L["Flips earning less in total are neither announced nor listed; 0 allows anything above 0."],
-			disabled = function() return not ns.Loops.FlipEnabled() end,
-			get = function() return ns.Loops.FlipMin() end,
-			down = function()
-				S().flipAlertMin = Set.StepCopper(ns.Loops.FlipMin(), -1)
-				Changed()
-			end,
-			up = function()
-				S().flipAlertMin = Set.StepCopper(ns.Loops.FlipMin(), 1)
-				Changed()
-			end,
-			format = function(v) return v > 0 and ns.FormatCoins(v) or "0" end },
-		{ key = "each", kind = "stepper", label = L["Smallest profit per purchase"],
-			sub = L["Items that do not stack are bought one auction per press. Only auctions earning at least this much each count as a flip, and the flips are ranked by it. Items that stack (bought in bulk) keep the total above."],
-			disabled = function() return not ns.Loops.FlipEnabled() end,
-			get = function() return ns.Loops.FlipEachMin() end,
-			down = function()
-				S().flipEachMin = Set.StepCopper(ns.Loops.FlipEachMin(), -1)
-				Changed()
-			end,
-			up = function()
-				S().flipEachMin = Set.StepCopper(ns.Loops.FlipEachMin(), 1)
-				Changed()
-			end,
-			format = function(v) return v > 0 and ns.FormatCoins(v) or "0" end },
-		{ key = "junk", kind = "check", label = L["Mark bought flips as junk"], text = L["On"],
-			sub = L["A flip item that arrives in your bags (from the AH or the mail) gets the junk mark, so Sell junk sells it at a vendor. Not for items already in your bags when they became a flip, or that you marked or watch yourself; a mark you take off stays off."],
-			get = function() return ns.Basket.MarkEnabled() end,
-			set = function(v) S().flipJunk = v and true or false end },
 	} }
 
 	groups[#groups + 1] = { key = "ahbuy", label = L["Buying at the AH"], rows = {
@@ -590,12 +550,8 @@ local function Groups()
 				Changed()
 			end,
 			format = function(v) return v > 0 and ns.FormatCoins(v) or "0" end },
-		{ key = "list", kind = "check", label = L["Auctionator list"], text = L["Keep \"CraftWise vendor flips\""],
-			sub = L["With Auctionator loaded, rebuild its shopping list \"CraftWise vendor flips\" after each check. CraftWise's own AH panel does not need it."],
-			get = function() return S().flipList ~= false end,
-			set = function(v) S().flipList = v and true or false end },
 		{ key = "snipe", kind = "check", label = L["Snipe alert"], text = L["Tell me when a snipe-list item is listed at or below my max"],
-			sub = L["After a scan or search, items on the snipe list (AH panel) listed at or below the max price you typed go into the same toast as the flips. Nothing is bought by the toast."],
+			sub = L["After a scan or search, items on the snipe list (AH panel) listed at or below the max price you typed go into the same toast as the vendor loops. Nothing is bought by the toast."],
 			get = function() return S().snipeAlert ~= false end,
 			set = function(v) S().snipeAlert = v and true or false end },
 		{ key = "runhours", kind = "seg", label = L["Listing duration"],

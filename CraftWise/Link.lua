@@ -634,7 +634,7 @@ local function OnEnd(key, f)
 	peer.lastPriced = inc.priced
 	if inc.priced > 0 then
 		ns.Print(("Synced %s prices from %s"):format(Group(inc.priced), peer.name))
-		ns.Notify("FULL_PRICES", "link") -- the vendor/flip/snipe check may run; not a reason to push back
+		ns.Notify("FULL_PRICES", "link") -- the vendor/snipe check may run; not a reason to push back
 	end
 	ns.Notify("LINK_CHANGED")
 end

@@ -1,4 +1,4 @@
--- The CraftWise panel next to the auction house window (#315, part 1): the flips and the basket's AH lines, a
+-- The CraftWise panel next to the auction house window (#315, part 1): the basket's AH lines and the snipe list, a
 -- search per line, the listed results, and one Buy button that shows what it will spend. All the buying is in
 -- AHBuy.lua; this file only draws and forwards the clicks:
 --   * a click on a line picks it and searches it (one search, nothing else);
@@ -26,7 +26,6 @@ P.FIGURE_W = 96 -- the figure on the right of a row
 local panel
 local lines = {} -- the line rows
 local results = {} -- the result texts
-local headings = {} -- the group headings (snipes, flips, basket)
 local cached -- AHBuy.Lines(), kept until the basket, the bags or the prices change
 
 local function Money(copper)
@@ -34,10 +33,10 @@ local function Money(copper)
 end
 
 ----------------------------------------------------------------------------------------------------
--- Closed or open, and the sections (#402): saved in settings.ahPanel = { closed, sections = { run, post, flips, snipes } }.
+-- Closed or open, and the sections (#402): saved in settings.ahPanel = { closed, sections = { run, post, basket, snipes } }.
 -- A section never opened or closed by hand is open when it has something to do now (P.defaultOpen, set by Update).
 ----------------------------------------------------------------------------------------------------
-P.SECTIONS = { "run", "post", "flips", "snipes" }
+P.SECTIONS = { "run", "post", "basket", "snipes" }
 P.defaultOpen = {}
 
 function P.Saved()
@@ -93,7 +92,7 @@ function P.SetSection(key, open)
 	P.Update()
 end
 
--- "- Flips (3)" / "+ Flips (3)".
+-- "- Basket (3)" / "+ Basket (3)".
 function P.HeadLabel(key, text)
 	return (P.SectionOpen(key) and "- " or "+ ") .. text
 end
@@ -144,113 +143,39 @@ function P.LineText(l)
 	return t
 end
 
--- What a line is: "snipe" (his list), "flip" (AH → vendor) or "basket"; the group a row sits under.
+-- What a line is: "snipe" (his list) or "basket"; the group a row sits under.
 function P.GroupOf(l)
 	return l.snipe and "snipe" or l.kind
 end
 
-P.GROUPS = { "snipe", "flip", "basket" }
-
-local function Mark(mark, text)
-	return (mark and (mark .. " ") or "") .. text
-end
-
--- The model of the panel from the lines (pure reads: the stored tiers, the vendor price kept on the line, the
--- market price): { groups = { snipe = { row... }, flip = {...}, basket = {...} }, totals, scanT }. A row is
--- { line, group, figures } with figures = Loops.FlipLine for a flip, Loops.BasketLine for a basket line, none
--- for a snipe (its max price and limit are the line itself). Nothing is guessed: a figure the data can't give is nil.
+-- The model of the panel from the lines (pure reads: the market price): { groups = { snipe = { row... }, basket = {...} } }.
+-- A row is { line, group, figures } with figures = Loops.BasketLine for a basket line, none for a snipe (its max price and
+-- limit are the line itself). Nothing is guessed: a figure the data can't give is nil.
 function P.Model(list)
-	local model = { groups = { snipe = {}, flip = {}, basket = {} } }
-	local house = ns.ProfitHouse and ns.ProfitHouse()
-	local atLeast = {}
-	for _, f in ipairs(ns.Basket and ns.Basket.Flips() or {}) do
-		atLeast[f.itemID] = f.atLeast
-	end
-	local flipLines = {}
+	local model = { groups = { snipe = {}, basket = {} } }
 	for _, l in ipairs(list or {}) do
 		local group = P.GroupOf(l)
 		local row = { line = l, group = group }
-		if group == "flip" then
-			row.sub = l.single and "one" or "bulk" -- two headings: bulk flips first, then one by one (#344)
-		end
-		if group == "flip" then
-			local depth = house and ns.Market and ns.Market.Depth and ns.Market.Depth(l.itemID, house, 8)
-			row.atLeast = atLeast[l.itemID] and true or false
-			row.figures = ns.Loops.FlipLine(l.need, ns.Loops.TiersOf(depth), l.sell, row.atLeast)
-			flipLines[#flipLines + 1] = { need = l.need, sell = l.sell or 0, figures = row.figures, buys = l.buys }
-		elseif group == "basket" then
+		if group == "basket" then
 			local quote = ns.AuctionQuote and ns.AuctionQuote(l.itemID)
 			row.figures = ns.Loops.BasketLine(l.need, quote and quote.copper)
 		end
 		local g = model.groups[group]
 		g[#g + 1] = row
 	end
-	if #flipLines > 0 then
-		model.totals = ns.Loops.FlipTotals(flipLines)
-	end
-	local flips = ns.db and ns.db.flips
-	model.scanT = flips and flips.t
 	return model
 end
 
-local function Gain(profit, mark)
-	if profit == nil then
-		return "?"
-	end
-	return Mark(mark, (profit < 0 and "-" or "+") .. Money(math.abs(profit)))
-end
-
--- The summary at the top of the panel: "Flips: cost 12g · vendor 20g · profit +8g" and, second, where the figures
--- come from ("from the scan 12m ago"). nil when there are no flip lines.
-function P.SummaryText(totals, scanT, now)
-	if not totals then
-		return nil
-	end
-	local t = L["Flips"] .. ": " .. L["cost"] .. " " .. Mark(totals.costMark, Money(totals.cost)) .. " · " .. L["vendor"] .. " "
-		.. Mark(totals.vendorMark, Money(totals.vendor)) .. " · " .. L["profit"] .. " " .. Gain(totals.profit, totals.profitMark)
-	local buys = totals.buys and totals.buys > 0 and ((totals.buysKnown and "" or "≥ ") .. totals.buys .. (totals.buys == 1 and " buy" or " buys") .. " · ") or ""
-	local age
-	if scanT and ns.Market and ns.Market.FormatAge then
-		age = (L["from the scan %s ago; the live search may differ"]):format(ns.Market.FormatAge(math.max(0, (now or time()) - scanT)))
-	else
-		age = L["scan age unknown; the live search may differ"]
-	end
-	return t, buys .. age
-end
-
--- The heading of a group: "Flips (3)".
-function P.GroupHeading(group, n)
-	local name = ({ snipe = L["Snipes"], flip = L["Flips"], basket = L["Basket"] })[group]
-	return ("%s (%d)"):format(name, n)
-end
-
--- The heading of a flip sub-group: "Flips · bulk (3)" and "Flips · one by one (2)".
-function P.FlipHeading(sub, n)
-	return ("%s · %s (%d)"):format(L["Flips"], sub == "one" and L["one by one"] or L["bulk"], n)
-end
-
--- Right end of a flip's first line (#339): "+3c each · 52 buys" or "1 buy"; nil for other rows.
-function P.RowEach(row)
-	return row.group == "flip" and ns.Loops.EachText(row.line) or nil
-end
-
--- First line of a row: "Linen Cloth ×15" (≥ when the flip lists more than the tiers show).
+-- First line of a row: "Linen Cloth ×15".
 function P.RowName(row)
 	local l = row.line
-	return ("%s ×%s%d"):format(ItemName(l.itemID), row.atLeast and "≥" or "", l.need)
+	return ("%s ×%d"):format(ItemName(l.itemID), l.need)
 end
 
--- Second line of a row: what it costs, what a vendor pays and the profit (flip); the max per unit and "up to"
--- (snipe); the quantity's cost from the market price, or nothing (basket).
+-- Second line of a row: the max per unit and "up to" (snipe); the quantity's cost from the market price, or nothing (basket).
 function P.RowDetail(row)
 	local l, f = row.line, row.figures
-	if row.group == "flip" then
-		if not f then
-			return L["no stored prices for the cost"] .. " · " .. L["vendor"] .. " " .. Money((l.sell or 0) * l.need)
-		end
-		return L["cost"] .. " " .. Mark(f.costMark, Money(f.cost)) .. " · " .. L["vendor"] .. " " .. Mark(f.vendorMark, Money(f.vendor))
-			.. " · " .. L["profit"] .. " " .. Gain(f.profit, f.profitMark)
-	elseif row.group == "snipe" then
+	if row.group == "snipe" then
 		return L["max"] .. " " .. Money(l.maxUnit) .. " " .. L["each"] .. " · " .. L["up to"] .. " " .. l.need
 	end
 	if not f then
@@ -259,39 +184,29 @@ function P.RowDetail(row)
 	return L["cost"] .. " " .. L["about"] .. " " .. Money(f.cost) .. " (" .. L["market price"] .. ")"
 end
 
--- The one figure at the right of a row (#402): the profit of a flip ("+2s 65c"), the max price of a snipe, the market
--- cost of a basket line. The rest of RowDetail and RowEach is in the tooltip.
+-- The one figure at the right of a row (#402): the max price of a snipe, the market cost of a basket line. The rest
+-- of RowDetail is in the tooltip.
 function P.RowRight(row)
-	local f = row.figures
-	if row.group == "flip" then
-		return f and Gain(f.profit, f.profitMark) or "?"
-	elseif row.group == "snipe" then
+	if row.group == "snipe" then
 		return L["max"] .. " " .. Money(row.line.maxUnit)
 	end
+	local f = row.figures
 	return f and (L["about"] .. " " .. Money(f.cost)) or ""
 end
 
--- The tooltip of a row: its name, then the cost, the vendor price and the profit (flip), the max and the limit
--- (snipe), the market cost (basket), and for a flip the price steps and the number of buys.
+-- The tooltip of a row: its name, then the max and the limit (snipe) or the market cost (basket).
 function P.RowTipLines(row)
-	local lines = { P.RowDetail(row) }
-	local each = P.RowEach(row)
-	if each then
-		lines[#lines + 1] = each
-	end
-	return lines
+	return { P.RowDetail(row) }
 end
 
--- The text of a result row: "12 × 3s 40c = 40s 80c" is built by ResultText below.
-
--- What the line under the buttons says: AHBuy's message first, else the profit of the plan, else why there is no
+-- What the line under the buttons says: AHBuy's message first, else nothing while there is a plan, else why there is no
 -- plan (a button that is off must say why): no line picked, searching, nothing listed.
 function P.StatusText(S, plan, why)
 	if S.message then
 		return S.message
 	end
 	if plan then
-		return plan.profit and (L["Profit %s"]):format(Money(plan.profit)) or nil
+		return nil
 	end
 	if not S.target then
 		return L["Click a line to search it first"]
@@ -937,34 +852,15 @@ local function DrawPost(y, list)
 	return y
 end
 
--- The rows of a model, one line each, under their small headings (flip sub-groups, the basket). At most P.GROUP_LINES per
--- group; the number left out is returned. `st` counts the row and heading frames used so far (the pools are shared).
-local function DrawRows(y, rows, model, S, st)
-	local sizes, counts, last, hidden = {}, {}, nil, 0
+-- The rows of a model, one line each. At most P.GROUP_LINES per group; the number left out is returned. `st` counts the
+-- row frames used so far (the pool is shared).
+local function DrawRows(y, rows, S, st)
+	local counts, hidden = {}, 0
 	for _, row in ipairs(rows) do
-		local key = row.group .. (row.sub or "")
-		sizes[key] = (sizes[key] or 0) + 1
-	end
-	for _, row in ipairs(rows) do
-		local key = row.group .. (row.sub or "")
-		counts[key] = (counts[key] or 0) + 1
-		if counts[key] > P.GROUP_LINES then
+		counts[row.group] = (counts[row.group] or 0) + 1
+		if counts[row.group] > P.GROUP_LINES then
 			hidden = hidden + 1
 		else
-			if key ~= last and row.group ~= "snipe" then
-				st.h = st.h + 1
-				local fs = headings[st.h]
-				if not fs then
-					fs = Style.Text(panel, "Small", "text3")
-					headings[st.h] = fs
-				end
-				fs:SetText(row.sub and P.FlipHeading(row.sub, sizes[key]) or P.GroupHeading(row.group, #model.groups[row.group]))
-				fs:ClearAllPoints()
-				fs:SetPoint("TOPLEFT", panel, "TOPLEFT", 12, y)
-				fs:Show()
-				y = y - 16
-			end
-			last = key
 			local l = row.line
 			st.i = st.i + 1
 			local r = LineRow(st.i)
@@ -1004,7 +900,7 @@ end
 
 local FORM_WIDGETS = { "formTitle", "itemBox", "maxBox", "upToBox", "saveButton", "formStatus", "keys" }
 
--- Draws everything from AHBuy's state: the sections (Craft run, Post, Flips), the search and the Buy button, then the
+-- Draws everything from AHBuy's state: the sections (Craft run, Post, Basket), the search and the Buy button, then the
 -- Snipe list (its lines, the form and the key hint).
 function P.Update()
 	if not (panel and panel:IsShown()) then
@@ -1020,41 +916,24 @@ function P.Update()
 			postNow = true
 		end
 	end
-	local nFlips = #model.groups.flip + #model.groups.basket
+	local nBasket = #model.groups.basket
 	P.defaultOpen.post = postNow
-	P.defaultOpen.flips = nFlips > 0 and not postNow
-	P.defaultOpen.snipes = #model.groups.snipe > 0 and not postNow and nFlips == 0
+	P.defaultOpen.basket = nBasket > 0 and not postNow
+	P.defaultOpen.snipes = #model.groups.snipe > 0 and not postNow and nBasket == 0
 	local y = DrawRun(-30)
 	y = DrawPost(y, postList)
-	local st = { i = 0, h = 0 }
+	local st = { i = 0 }
 	panel.linesTitle:SetShown(#list > 0)
 	panel.empty:SetShown(#list == 0)
-	-- Flips (and the basket's AH lines): the totals, then the rows
-	panel.flipHead:SetShown(nFlips > 0)
-	panel.summary:SetShown(false)
-	panel.flipMore:SetShown(false)
-	P.flipTip = nil
-	if nFlips > 0 then
-		y = Head("flips", panel.flipHead, (L["Flips (%d)"]):format(nFlips), y)
-		local sum, age = P.SummaryText(model.totals, model.scanT)
-		P.flipTip = age
-		if P.SectionOpen("flips") then
-			if sum then
-				panel.summary:SetText(sum)
-				panel.summary:ClearAllPoints()
-				panel.summary:SetPoint("TOPLEFT", panel, "TOPLEFT", 12, y)
-				panel.summary:SetShown(true)
-				y = y - 18
-			end
-			local rows = {}
-			for _, g in ipairs({ "flip", "basket" }) do
-				for _, row in ipairs(model.groups[g]) do
-					rows[#rows + 1] = row
-				end
-			end
+	-- The basket's AH lines
+	panel.basketHead:SetShown(nBasket > 0)
+	panel.basketMore:SetShown(false)
+	if nBasket > 0 then
+		y = Head("basket", panel.basketHead, (L["Basket (%d)"]):format(nBasket), y)
+		if P.SectionOpen("basket") then
 			local hidden
-			y, hidden = DrawRows(y, rows, model, S, st)
-			y = Foot(panel.flipMore, hidden, y)
+			y, hidden = DrawRows(y, model.groups.basket, S, st)
+			y = Foot(panel.basketMore, hidden, y)
 		end
 	end
 	if #list == 0 then
@@ -1107,7 +986,7 @@ function P.Update()
 	end
 	if open then
 		local hidden
-		y, hidden = DrawRows(y, model.groups.snipe, model, S, st)
+		y, hidden = DrawRows(y, model.groups.snipe, S, st)
 		y = Foot(panel.snipeMore, hidden, y)
 		y = y - 4
 		panel.formTitle:ClearAllPoints()
@@ -1130,9 +1009,6 @@ function P.Update()
 	for i = st.i + 1, #lines do
 		lines[i].line, lines[i].row = nil, nil
 		lines[i]:Hide()
-	end
-	for i = st.h + 1, #headings do
-		headings[i]:Hide()
 	end
 	panel:SetHeight(-y + 12)
 end
@@ -1158,14 +1034,10 @@ local function Create()
 	panel.close:SetScript("OnClick", function()
 		P.SetClosed(true)
 	end)
-	panel.summary = Style.Text(panel, "Small", "text")
-	panel.summary:SetWidth(P.WIDTH - 24)
-	panel.summary:SetJustifyH("LEFT")
-	panel.summary:SetWordWrap(false)
 	panel.listed = Style.Text(panel, "Small", "text3")
 	panel.listed:SetText(L["Listed now (units × price = row total)"])
 	panel.empty = Style.Text(panel, "Small", "text3")
-	panel.empty:SetText(L["No flips or basket AH lines."])
+	panel.empty:SetText(L["No snipe or basket AH lines."])
 	panel.search = Style.ActionButton(panel, L["Search"], 70, 24)
 	panel.search:SetScript("OnClick", function()
 		ns.AHBuy.Search()
@@ -1219,19 +1091,11 @@ local function Create()
 		P.SetSection("post", not P.SectionOpen("post"))
 	end)
 	panel.postMore = Style.Text(panel, "Small", "text3")
-	panel.flipHead = Style.LineButton(panel, L["Flips"], 150)
-	panel.flipHead:SetScript("OnClick", function()
-		P.SetSection("flips", not P.SectionOpen("flips"))
+	panel.basketHead = Style.LineButton(panel, L["Basket"], 150)
+	panel.basketHead:SetScript("OnClick", function()
+		P.SetSection("basket", not P.SectionOpen("basket"))
 	end)
-	panel.flipHead:HookScript("OnEnter", function(self) -- where the flip figures come from
-		if P.flipTip then
-			Style.ShowTip(self, L["Flips"], P.flipTip)
-		end
-	end)
-	panel.flipHead:HookScript("OnLeave", function(self)
-		Style.HideTip(self)
-	end)
-	panel.flipMore = Style.Text(panel, "Small", "text3")
+	panel.basketMore = Style.Text(panel, "Small", "text3")
 	panel.snipeHead = Style.LineButton(panel, L["Snipe list"], 150)
 	panel.snipeHead:SetScript("OnClick", function()
 		P.SetSection("snipes", not P.SectionOpen("snipes"))

@@ -95,21 +95,19 @@ it("Snipe list: add, change, remove; only a whole max price above 0 and a whole 
 	eq(S.Set(5000, 5), false, "a full list refuses another item")
 end)
 
-it("Lines: his typed max price wins over a flip's and a basket line's default, the snipes come first", function()
+it("Lines: his typed max price wins over a basket line's default, the snipes come first; an old saved flips section adds no lines (#475)", function()
 	local ns = Setup()
 	ns.db.flips = { items = { { itemID = CLOTH, units = 15, atLeast = false, profit = 400, price = 40, sell = 100, maxUnit = 99 } } }
 	local plan = { split = { auction = { { itemID = SWORD, quantity = 3 } } } }
 	local lines = ns.AHBuy.Lines(plan)
-	eq(#lines, 2); eq(lines[1].maxUnit, 99); eq(lines[2].maxUnit, nil)
+	eq(#lines, 1); eq(lines[1].kind, "basket"); eq(lines[1].itemID, SWORD); eq(lines[1].maxUnit, nil)
 	ns.Snipe.Set(SWORD, 700, nil)
 	lines = ns.AHBuy.Lines(plan)
-	eq(lines[1].itemID, SWORD, "the snipe list first"); eq(lines[1].kind, "basket"); eq(lines[1].maxUnit, 700); eq(lines[1].need, 3, "no limit of his own: the line's quantity")
-	eq(lines[1].snipe, true); eq(lines[2].itemID, CLOTH); eq(lines[2].maxUnit, 99)
-	ns.Snipe.Set(CLOTH, 60, 7)
+	eq(#lines, 1); eq(lines[1].itemID, SWORD, "the snipe list first"); eq(lines[1].kind, "basket"); eq(lines[1].maxUnit, 700); eq(lines[1].need, 3, "no limit of his own: the line's quantity")
+	eq(lines[1].snipe, true)
+	ns.Snipe.Set(SWORD, 600, 7)
 	lines = ns.AHBuy.Lines(plan)
-	local flip
-	for _, l in ipairs(lines) do if l.itemID == CLOTH then flip = l end end
-	eq(flip.kind, "flip"); eq(flip.maxUnit, 60, "his value is lower than the default and still wins"); eq(flip.need, 7, "and so does his limit"); eq(flip.sell, 100)
+	eq(lines[1].maxUnit, 600); eq(lines[1].need, 7, "his limit wins too")
 	ns.Snipe.Set(1234, 42, nil)
 	lines = ns.AHBuy.Lines({ split = { auction = {} } })
 	local own
@@ -280,7 +278,7 @@ end)
 
 ----------------------------------------------------------------------------------------------- the toast
 
-it("Snipe toast: items at or below his max after a scan, one toast with the flips, again only when cheaper", function()
+it("Snipe toast: items at or below his max after a scan, again only when cheaper", function()
 	local ns, stub, ah = Setup()
 	ns.Snipe.Set(SWORD, 90, nil); ns.Snipe.Set(CLOTH, 100, nil)
 	Seed(ns, SWORD, { tiers = { 90, 2, 120, 4 }, total = 6 }) -- 90 equals the max: a find
@@ -296,12 +294,14 @@ it("Snipe toast: items at or below his max after a scan, one toast with the flip
 	Seed(ns, SWORD, { tiers = { 80, 2 }, total = 2, t = stub.clock })
 	ns.Notify("FULL_PRICES"); stub.RunTimers()
 	eq(#ns.LootToast.Lines(), 1)
-	-- a second snipe with the flips in one toast
+	-- a second snipe: it is new, the first one was announced already. The item sells below the vendor price (100) and that
+	-- is no flip any more: the toast says snipe only (#475)
 	ns.LootToast.Clear()
-	Seed(ns, CLOTH, { tiers = { 40, 5 }, total = 5, t = stub.clock }) -- a snipe at 40 <= 50, and a flip (vendor 100)
+	Seed(ns, CLOTH, { tiers = { 40, 5 }, total = 5, t = stub.clock })
 	ns.Notify("FULL_PRICES"); stub.RunTimers()
 	lines = ns.LootToast.Lines()
-	eq(#lines, 1); eq(lines[1].text, "1 AH → vendor flip · 1 snipe under your max")
+	eq(#lines, 1); eq(lines[1].text, "1 snipe under your max"); eq(lines[1].detail, "Linen Cloth ×5")
+	eq(ns.db.flips, nil); eq(#ns.Basket.Plan().crafts, 0)
 	-- the toast buys and searches nothing
 	eq(#ah.calls, 0); eq(#ah.searches, 0)
 end)

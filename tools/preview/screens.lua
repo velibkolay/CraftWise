@@ -81,6 +81,49 @@ Screens.settings = {
 	end,
 }
 
+-- Make > Basket (#475): three crafts of the sample profession in the basket, no flip section, no panel beside the profession window.
+Screens.basket = {
+	help = "Make > Basket: the crafts in the basket and what to buy (no flip lines, #475)",
+	run = function(ctx)
+		local ns, f = ctx.ns, ctx.fixture
+		for i = 1, 3 do
+			ns.Basket.Add(f.recipes[i], f.profession, 2 + i)
+		end
+		open(ctx, "basket")
+	end,
+}
+
+-- Settings > Buying at the AH (#475): no "Auctionator list" row; the group "AH to vendor flips" is not in the list at the left.
+Screens["settings-buying"] = {
+	help = "Settings > Buying at the AH (no flip group, no Auctionator list row, #475)",
+	run = function(ctx)
+		open(ctx, "settings", function(M)
+			M.UI().settingsGroup = "ahbuy"
+		end)
+	end,
+}
+
+-- The CraftWise panel beside the auction house (#475): the Craft run section, the basket's AH lines under "Basket" and the
+-- snipe list. The auction house window is a plain stand-in frame.
+Screens["ah-panel"] = {
+	help = "The panel beside the auction house: basket AH lines and the snipe list (no Flips section, #475)",
+	run = function(ctx)
+		local ns, stub, f = ctx.ns, ctx.stub, ctx.fixture
+		for i = 1, 3 do
+			ns.Basket.Add(f.recipes[i], f.profession, 2 + i)
+		end
+		ns.Snipe.Set(f.reagents[1], 90, 20)
+		ns.Snipe.Set(f.reagents[2], 400, nil)
+		AuctionHouseFrame = CreateFrame("Frame", "AuctionHouseFrame", UIParent)
+		AuctionHouseFrame:SetSize(800, 560)
+		AuctionHouseFrame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 40, -60)
+		stub.Fire("AUCTION_HOUSE_SHOW")
+		ns.AHPanel.SetClosed(false)
+		ns.AHPanel.SetSection("basket", true)
+		ns.AHPanel.SetSection("snipes", true)
+	end,
+}
+
 -- The recipe tooltip of the first row of Make > Craft (the mouse over it): the addon's own MakeTooltips code
 -- writing to GameTooltip, which the layer draws as a plain stand-in box beside the row.
 Screens["make-tooltip"] = {

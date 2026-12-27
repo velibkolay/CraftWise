@@ -1,6 +1,6 @@
 -- Craft run 2 (#389): the craft list (intermediates first, profit per craft-second, an entry whose product another needs
 -- first), craftable vs missing reagents from the bags, ticking from the craft event, the Done summary, the Make > Basket
--- rows and the panel next to the profession window. Invented data only.
+-- rows. The panel beside the profession window is gone (#475). Invented data only.
 local NOW = 1794000000
 local DAY = 86400
 local HORDE = "H"
@@ -225,79 +225,17 @@ it("Make > Basket: Open recipe opens the recipe in the profession window and not
 	eq(opened[1], R_BELT); eq(cast, 0)
 end)
 
-it("Panel: it sits on the profession window, lists the crafts, and a click opens the recipe", function()
+it("No craft list panel beside the profession window (#475), with crafts in the basket and the window opened", function()
 	local ns, stub = Load()
 	local B = ns.Main.BasketPage
 	ProfessionsFrame = CreateFrame("Frame", "ProfessionsFrame")
 	ProfessionsFrame.CraftingPage = {}
-	stub.Fire("TRADE_SKILL_SHOW")
-	assert(B.panel, "the panel is made when the profession window opens")
 	ns.Basket.Add(R_SHIRT, PROF, 1, { channel = "vendor", profitEach = 60, secEach = 1 })
 	Bags(stub, { { THREAD, 1 } })
-	B.DrawPanel()
-	local rows = B.panel.rows
-	-- #402: one line per craft: the name, the crafts made of those planned, the one thing to do; the rest is in the tooltip
-	eq(rows[1].name:GetText(), "Cured Testhide  0/1  needs 1 Testhide, 1 Testsalt")
-	assert(rows[2].name:GetText():find("^Test Shirt  0/1  needs "), rows[2].name:GetText())
-	assert(not rows[2].name:GetText():find("\n", 1, true))
-	assert(rows[2].detail:find("Vendor", 1, true), rows[2].detail)
-	assert(rows[2].detail:find("missing reagents", 1, true))
-	eq(rows[2].title, "Test Shirt")
-	rows[2]:GetScript("OnEnter")(rows[2]) -- the tooltip draws without error
-	rows[2]:GetScript("OnLeave")(rows[2])
-	local opened = {}
-	C_TradeSkillUI.OpenRecipe = function(id) opened[#opened + 1] = id return true end
-	rows[2]:GetScript("OnClick")(rows[2])
-	eq(opened[1], R_SHIRT)
-	local model = B.PanelModel(ns.Basket.CraftList(ns.Basket.Plan(), ns.Holdings.Carried()))
-	eq(model.sub, "1 crafts left, expected profit " .. ns.FormatCoins(60))
-	ns.Basket.Clear()
-	B.DrawPanel()
-	eq(B.panel:IsShown(), false, "nothing to craft: no panel")
-end)
-
-it("Panel position (#397): dragging by the title saves it account-wide, a reload puts it back, right-click resets", function()
-	local ns, stub = Load()
-	local B = ns.Main.BasketPage
-	ProfessionsFrame = CreateFrame("Frame", "ProfessionsFrame")
-	ProfessionsFrame.CraftingPage = {}
 	stub.Fire("TRADE_SKILL_SHOW")
-	local panel = B.panel
-	local p1, rel = panel:GetPoint(1)
-	eq(p1, "TOPLEFT"); eq(rel, ProfessionsFrame, "beside the profession window until it is moved")
-	eq(panel.movable ~= false, true)
-	local handle = panel.handle
-	handle:GetScript("OnDragStart")(handle)
-	panel:ClearAllPoints(); panel:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", 120, 640) -- where the client left it
-	handle:GetScript("OnDragStop")(handle)
-	local pos = ns.db.settings.craftListPos
-	eq(pos.point, "TOPLEFT"); eq(pos.relPoint, "BOTTOMLEFT"); eq(pos.x, 120); eq(pos.y, 640)
-	-- a new session (the same saved data) opens it there
-	local ns2, stub2 = LoadAddon({ savedDB = ns.db })
-	ProfessionsFrame = CreateFrame("Frame", "ProfessionsFrame")
-	ProfessionsFrame.CraftingPage = {}
-	stub2.Fire("TRADE_SKILL_SHOW")
-	local p2, rel2, rp2, x2, y2 = ns2.Main.BasketPage.panel:GetPoint(1)
-	eq(p2, "TOPLEFT"); eq(rel2, UIParent); eq(rp2, "BOTTOMLEFT"); eq(x2, 120); eq(y2, 640)
-	-- right-click on the title: back beside the profession window, and nothing is saved
-	local h2 = ns2.Main.BasketPage.panel.handle
-	h2:GetScript("OnClick")(h2)
-	local p3, rel3 = ns2.Main.BasketPage.panel:GetPoint(1)
-	eq(rel3, ProfessionsFrame); eq(ns2.db.settings.craftListPos.point, nil)
-	-- Settings > Look > Reset window positions does the same
-	panel = ns2.Main.BasketPage.panel
-	panel:ClearAllPoints(); panel:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", 5, 5)
-	ns2.Main.Settings.ResetPositions()
-	eq(({ panel:GetPoint(1) })[2], ProfessionsFrame)
-end)
-
-it("Panel position (#397): only the title strip takes the mouse for the drag, and the panel is clamped to the screen", function()
-	local ns, stub = Load()
-	local B = ns.Main.BasketPage
-	ProfessionsFrame = CreateFrame("Frame", "ProfessionsFrame")
-	ProfessionsFrame.CraftingPage = {}
-	stub.Fire("TRADE_SKILL_SHOW")
-	eq(B.panel.handle:GetParent(), B.panel)
-	assert(B.panel.handle.scripts.OnDragStart and B.panel.handle.scripts.OnDragStop)
-	eq(B.panel.scripts.OnDragStart, nil, "the sheet itself is not a drag handle")
+	stub.Fire("BAGS_CHANGED")
+	eq(B.panel, nil); eq(B.EnsurePanel, nil); eq(B.DrawPanel, nil); eq(B.PanelModel, nil)
+	eq(_G.CraftWiseCraftList, nil)
+	eq(#B.Rows(ns.Basket.Plan()) > 0, true, "the basket page keeps its craft lines")
+	ns.Main.Settings.ResetPositions() -- no panel to put back, and no error
 end)
