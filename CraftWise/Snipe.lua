@@ -1,7 +1,6 @@
 -- The snipe list (#315, part 2): items Veli wants to buy when they are listed cheap, each with a max price per
 -- unit he types himself and an optional "buy up to N". Saved per account in ns.db.snipe, editable and removable.
---   * His typed max price always wins: a flip line (default max = vendor price - 1c) or a basket line (default
---     no max) of an item on the list gets his max, and his "up to N" when he set one (Merge).
+--   * His typed max price always wins: a basket line (default no max) of an item on the list gets his max, and his "up to N" when he set one (Merge).
 --   * "At or below" is allowed: a unit priced exactly at the max qualifies.
 --   * After a scan or a search the items on the list that are listed at or below the max are counted for the
 --     toast (Finds, Loops.RunSnipes). Nothing is bought here; the buying is AHBuy.lua's, from a click or a key.
@@ -154,8 +153,8 @@ end
 -- Lines and finds
 ----------------------------------------------------------------------------------------------------
 
--- The buying lines with the snipe list in: lines = AHBuy.Lines() before this ({ kind, itemID, need, maxUnit,
--- sell }). Items on the list first, in list order: a flip or basket line of one keeps its kind but takes his
+-- The buying lines with the snipe list in: lines = AHBuy.Lines() before this ({ kind, itemID, need, maxUnit }).
+-- Items on the list first, in list order: a basket line of one keeps its kind but takes his
 -- max price (and his limit when he set one); an item without a line gets a "snipe" line. The other lines follow.
 function Snipe.Merge(lines)
 	local entries = Snipe.Entries()

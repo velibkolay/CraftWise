@@ -1680,7 +1680,7 @@ local function FinishScan(scan)
 	end
 	M.FillItemInfo(scan.info)
 	ns.Notify("PRICES_CHANGED")
-	ns.Notify("FULL_PRICES") -- a full scan is stored: the vendor/flip/snipe check may run (Loops.lua, #345)
+	ns.Notify("FULL_PRICES") -- a full scan is stored: the vendor/snipe check may run (Loops.lua, #345)
 	if not currentHouse then
 		M.Prune()
 	end

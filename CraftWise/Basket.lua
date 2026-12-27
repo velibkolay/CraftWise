@@ -11,13 +11,6 @@
 --   * Vendor: Basket.Buy(line) buys one line's quantity from the open merchant; the merchant window's
 --     control (UI/MerchantBuy.lua, #201) buys a typed quantity through the same Basket.Purchase. Both run
 --     only from a click on a Buy button; nothing here buys, lists or confirms on its own.
---   * AH → vendor flips (#312): the section "AH → vendor" (Loops.lua finds items whose cheapest AH buyouts are
---     below what a vendor pays and hands them to Basket.SetFlips after each scan). db.flips = { t, items =
---     { { itemID, units, atLeast, profit, price, sell, maxUnit } } } is replaced on every scan; a line the
---     player dismisses (db.flipDismissed[itemID] = its profit then) stays away until it gets clearly better
---     (Loops.BETTER) or goes away and comes back. Lines tick off from the bags. The Auctionator list "CraftWise
---     vendor flips" is rebuilt with each check, a max price per unit in every search string. Nothing is bought,
---     bid on or confirmed here.
 -- Craft run (#388): the AH panel's "Craft run" section plans crafts from what the character knows (Profit.RunPlan,
 -- fed by Basket.RunCandidates) under a gold budget and a time limit and "Use plan" (Basket.UsePlan) puts them here.
 --   * An entry made from a plan carries three more fields, which the craft list (#389) and the sell lists (#390) read:
@@ -31,8 +24,7 @@
 --   * Demand cap: an AH craft is planned at most as often as the item sells (his own AH sales of it, else the units
 --     observed leaving the profit house between scans, else Settings "Max per item without sales data", default 2);
 --     the source is told in the plan. Vendor sales have no cap.
--- Craft list (#389): the run as a list to work through, in the profession window's side panel (UI/Main/Pages/Basket.lua)
--- and in Make > Basket. Basket.CraftList(plan, bags) makes it from Basket.Plan():
+-- Craft list (#389): the run as a list to work through, in Make > Basket. Basket.CraftList(plan, bags) makes it from Basket.Plan():
 --   * lines: the crafts of intermediates first (the buy list's "craft instead of buy", deepest first), then the entries by
 --     profit per craft-second (profitEach / secEach; entries without both keep the plan's order after those that have them),
 --     an entry whose product is a reagent of another entry before that one; then the lines that are made.
@@ -54,7 +46,7 @@ local Basket = {}
 ns.Basket = Basket
 
 Basket.LIST_NAME = "CraftWise basket"
-Basket.FLIP_LIST_NAME = "CraftWise vendor flips"
+Basket.OLD_FLIP_LIST = "CraftWise vendor flips" -- made by earlier versions (#312), removed once (#475)
 Basket.CALLER = "CraftWise"
 Basket.MAX_COUNT = 9999
 
@@ -247,7 +239,7 @@ end
 -- { crafts = { { entry, row, count } }, need = combined reagents, buy = lines, split, done = { { itemID,
 --   quantity, held } } (needed and already in the bags), sale, profit, missing = entries without a row }
 function Basket.Plan()
-	local plan = { crafts = {}, missing = {}, need = {}, buy = {}, done = {}, flips = {} }
+	local plan = { crafts = {}, missing = {}, need = {}, buy = {}, done = {} }
 	if not ns.db then
 		return plan
 	end
@@ -299,7 +291,6 @@ function Basket.Plan()
 		end
 	end
 	plan.split = Basket.Split(plan.buy)
-	plan.flips = Basket.Flips()
 	plan.sale, plan.profit = Basket.Expected(expected)
 	return plan
 end
@@ -1115,21 +1106,21 @@ function Basket.SearchString(line)
 	return ('"%s";;;;;;;;;;;;;%d'):format(t.searchString, t.quantity)
 end
 
--- Builds (replaces) an Auctionator shopping list from lines through `term(line)`. Returns the number of lines
--- or nil, why (allowEmpty: no lines at all empties the list). It only creates the list, searching and buying stay with the player.
-local function CreateList(name, lines, term, allowEmpty)
+-- Builds (replaces) the shopping list `name` from the AH lines. Returns the number of lines or nil, why. It only creates
+-- the list, searching and buying stay with the player.
+local function CreateList(name, lines)
 	local api = AuctionatorAPI()
 	if not api then
 		return nil, "Auctionator isn't loaded"
 	end
 	local strings = {}
 	for _, l in ipairs(lines or {}) do
-		local t = term(l)
+		local t = Basket.Term(l)
 		if t then
 			strings[#strings + 1] = api.ConvertToSearchString(Basket.CALLER, t)
 		end
 	end
-	if #strings == 0 and not (allowEmpty and #(lines or {}) == 0) then
+	if #strings == 0 then
 		return nil, "No AH lines with a known item name yet"
 	end
 	local ok, err = pcall(api.CreateShoppingList, Basket.CALLER, name, strings)
@@ -1141,194 +1132,51 @@ end
 
 -- Builds (replaces) the shopping list "CraftWise basket" from the AH lines. Called from a button.
 function Basket.CreateAuctionatorList(lines)
-	return CreateList(Basket.LIST_NAME, lines, Basket.Term)
+	return CreateList(Basket.LIST_NAME, lines)
 end
 
 ----------------------------------------------------------------------------------------------------
--- AH → vendor flips (#312)
+-- Item names; the old flip list (#475)
 ----------------------------------------------------------------------------------------------------
 
 function Basket.ItemName(itemID)
 	return SearchName(itemID) or ("item:" .. tostring(itemID))
 end
 
--- The lines of the section: the flips of the last check that are not dismissed.
-function Basket.Flips()
-	local flips = ns.db and ns.db.flips
-	return flips and flips.items or {}
-end
-
--- Replaces the section with the flips of a check (Loops.FlipCheck order). Dismissals of items that are no
--- flip any more are forgotten; a dismissed one comes back when it is clearly better. Returns the lines shown.
-function Basket.SetFlips(finds)
-	if not ns.db then
-		return {}
-	end
-	local dismissed = ns.db.flipDismissed or {}
-	local isFlip, shown = {}, {}
-	local now = time()
-	local recent, carried = ns.db.flipRecent or {}, ns.Holdings and ns.Holdings.Carried() or {}
-	for itemID, r in pairs(recent) do
-		if now - r.t > Basket.FLIP_RECENT then
-			recent[itemID] = nil
-		end
-	end
-	for _, f in ipairs(finds or {}) do
-		isFlip[f.itemID] = true
-		local was = dismissed[f.itemID]
-		if was and f.profit >= was * (ns.Loops and ns.Loops.BETTER or 1.5) then
-			dismissed[f.itemID] = nil
-			was = nil
-		end
-		if not was then
-			shown[#shown + 1] = f
-			-- What the bags held when it first was a flip (kept while it stays one or was one lately).
-			local r = recent[f.itemID]
-			recent[f.itemID] = { held0 = r and r.held0 or carried[f.itemID] or 0, t = now }
-		else
-			recent[f.itemID] = nil
-		end
-	end
-	ns.db.flipRecent = recent
-	for itemID in pairs(dismissed) do
-		if not isFlip[itemID] then
-			dismissed[itemID] = nil
-		end
-	end
-	ns.db.flipDismissed = dismissed
-	ns.db.flips = { t = now, items = shown }
-	Changed()
-	return shown
-end
-
-----------------------------------------------------------------------------------------------------
--- Bought flips become junk (#314)
-----------------------------------------------------------------------------------------------------
--- An item that arrives in the bags while it is on the flip list (or was within Basket.FLIP_RECENT: the
--- scan after a purchase drops it, and a purchase that comes by mail arrives later) gets the junk mark, so
--- "Sell junk" sells it at a merchant. How a purchase arrives on Forever is not told by Blizzard's API docs
--- (they list COMMODITY_PURCHASED / ITEM_PURCHASED / AUCTION_HOUSE_PURCHASE_COMPLETED but not where the item
--- goes), so the arrival in the bags is the signal, which covers both ways (taking it from the mail
--- counts). Never marked: an item the bags held when it became a flip, one the player marked otherwise
--- (Junk already, Sell on AH, Keep) or watches, one whose mark the player took away again, a setting off.
-
-Basket.FLIP_RECENT = 24 * 3600 -- seconds a flip that left the list still counts for arrivals (provisional)
-
-function Basket.MarkEnabled()
-	return not (ns.db and ns.db.settings and ns.db.settings.flipJunk == false)
-end
-
--- Is the item free to be marked? The player's own marks win.
-local function Markable(itemID, held0)
+-- The AH → vendor flips are gone (#475). Earlier versions made the Auctionator shopping list "CraftWise vendor flips";
+-- it is removed once, through Auctionator's list manager (Auctionator.Shopping.ListManager:Delete), or emptied through
+-- API v1 where the manager is not there. Only that list, by name, is touched; one that does not exist is left alone.
+-- db.flipListMade says it was made; it goes once the list is handled. Without Auctionator it stays and the next login tries again.
+function Basket.RemoveOldFlipList()
 	local db = ns.db
-	if (held0 or 0) > 0 or (db.flipNoMark and db.flipNoMark[itemID]) then
-		return false
+	if not (db and db.flipListMade) then
+		return nil
 	end
-	if db.flipMarked and db.flipMarked[itemID] and not (db.junk and db.junk[itemID]) then
-		db.flipNoMark[itemID] = true -- the player took our mark away: it stays away
-		db.flipMarked[itemID] = nil
-		return false
+	local api = AuctionatorAPI()
+	if not api then
+		return nil
 	end
-	if (db.junk and db.junk[itemID]) or (db.sellAH and db.sellAH[itemID]) or (db.keep and db.keep[itemID]) then
-		return false
+	local name = Basket.OLD_FLIP_LIST
+	local manager = Auctionator and Auctionator.Shopping and Auctionator.Shopping.ListManager
+	local exists = true
+	if manager and type(manager.GetIndexForName) == "function" then
+		local ok, index = pcall(manager.GetIndexForName, manager, name)
+		exists = not ok or index ~= nil
 	end
-	if ns.ItemWatch and ns.ItemWatch.IsWatched and ns.ItemWatch.IsWatched(itemID) then
-		return false
-	end
-	return true
-end
-
--- Marks the flip items that arrived in the bags; returns their item IDs.
-function Basket.MarkArrived()
-	local db = ns.db
-	local marked = {}
-	if not (db and db.flipRecent and next(db.flipRecent) and Basket.MarkEnabled() and ns.Holdings and ns.SetItemState) then
-		return marked
-	end
-	db.flipMarked, db.flipNoMark = db.flipMarked or {}, db.flipNoMark or {}
-	local carried = ns.Holdings.Carried()
-	for itemID, r in pairs(db.flipRecent) do
-		if (carried[itemID] or 0) > (r.held0 or 0) then
-			if Markable(itemID, r.held0) then
-				ns.SetItemState(itemID, "junk")
-				db.flipMarked[itemID] = true
-				marked[#marked + 1] = itemID
-				ns.Print(("%s is marked as junk: bought as an AH → vendor flip. Middle-click it to take the mark off."):format(Basket.ItemName(itemID)))
-			end
-			db.flipRecent[itemID] = nil
+	if exists then
+		local removed = false
+		if manager and type(manager.Delete) == "function" then
+			removed = pcall(manager.Delete, manager, name)
+		end
+		if not removed then
+			pcall(api.CreateShoppingList, Basket.CALLER, name, {})
 		end
 	end
-	return marked
+	db.flipListMade = nil
+	return exists
 end
-ns.Listen("BAGS_CHANGED", Basket.MarkArrived)
-
--- Takes a line out until it gets clearly better, and rebuilds the Auctionator list without it.
-function Basket.DismissFlip(itemID)
-	local flips = ns.db and ns.db.flips
-	if not flips then
-		return
-	end
-	for i, f in ipairs(flips.items) do
-		if f.itemID == itemID then
-			ns.db.flipDismissed = ns.db.flipDismissed or {}
-			ns.db.flipDismissed[itemID] = f.profit
-			table.remove(flips.items, i)
-			if ns.db.flipRecent then
-				ns.db.flipRecent[itemID] = nil
-			end
-			break
-		end
-	end
-	Basket.RefreshFlipList()
-	Changed()
-end
-
--- Units still to buy of a flip line: what is listed below the vendor price minus what the bags hold.
-function Basket.FlipHeld(line)
-	return ns.Holdings and ns.Holdings.Counter()(line.itemID) or 0
-end
-
--- The term of a flip line: its name, a max price per unit (what still earns) and the units.
-function Basket.FlipTerm(line)
-	local name = SearchName(line.itemID)
-	if not name then
-		return nil
-	end
-	return { searchString = name, isExact = true, maxPrice = line.maxUnit, quantity = line.units }
-end
-
--- Search string of a flip line, for when Auctionator's API isn't there. Auctionator's fields (Source/Search/
--- Advanced.lua SplitAdvancedSearch): name; category; item level min, max; level min, max; crafted level min,
--- max; price min, max (in gold, as Auctionator writes them); quality; tier; expansion; quantity.
-function Basket.FlipSearchString(line)
-	local t = Basket.FlipTerm(line)
-	if not t then
-		return nil
-	end
-	return ('"%s";;;;;;;;;%s;;;;%d'):format(t.searchString, tostring(t.maxPrice / 10000), t.quantity)
-end
-
--- Builds (replaces) the shopping list "CraftWise vendor flips" from the flip lines.
-function Basket.CreateFlipList(lines, allowEmpty)
-	return CreateList(Basket.FLIP_LIST_NAME, lines, Basket.FlipTerm, allowEmpty)
-end
-
--- After each check: the list follows the section when Auctionator is there (the list exists once it was
--- made, so it is also emptied of flips that are gone; nothing is made while there are none yet).
-function Basket.RefreshFlipList()
-	if not (ns.db and Basket.HasAuctionator() and ns.db.settings.flipList ~= false) then
-		return nil
-	end
-	local lines = Basket.Flips()
-	if #lines == 0 and not ns.db.flipListMade then
-		return nil
-	end
-	local n = Basket.CreateFlipList(lines, true)
-	if n then
-		ns.db.flipListMade = true
-	end
-	return n
-end
+-- PLAYER_LOGIN: every add-on is loaded by then, so Auctionator is there or it is not, whatever the load order.
+ns.On("PLAYER_LOGIN", Basket.RemoveOldFlipList)
 
 ----------------------------------------------------------------------------------------------------
 -- Vendor lines: the open merchant

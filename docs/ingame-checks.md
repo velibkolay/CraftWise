@@ -1108,29 +1108,10 @@ Needs a **full game restart**: new file `UI/Main/Docked.lua` in the TOC (after `
 - [ ] The tray icon still comes back after restarting Explorer.
 
 
-## AH → vendor flips (#312)
-- [ ] Run a full AH scan at your profit house (Make > Basket, Settings > Prices to see which). In the minute after, if any item is listed below the price a vendor pays for it, one toast "N AH → vendor flip(s)" shows with the best item, its units and the profit (gold toast, source word "AH → vendor"). Click opens Make > Basket.
-- [ ] Make > Basket has the section "AH → vendor": item, units ("×12+" when every stored tier is below the vendor price), "≤ <max per unit>", and the expected profit. Pick one flip by hand at the AH: is its cheapest buyout per unit really below the vendor price in the item's tooltip? Does the number of units match the AH's own list?
-- [ ] A second scan with the same flips gives no second toast; a flip that was bought out (or relisted higher) leaves the section.
-- [ ] Dismiss a line (open it, Dismiss): it stays away on the next scans until its profit is 1.5 times the dismissed one.
-- [ ] With Auctionator loaded: after a scan with flips, Auctionator has the shopping list "CraftWise vendor flips" with one line per flip. Open it at the AH: does the max price (the line shows it in gold, `0.0099` = 99 copper) filter by the buyout **per unit** for stackable items and commodities? Does it still show the cheapest listings? Making the list while the AH is open starts its search right away (Auctionator's own behaviour); nothing is bought.
-- [ ] Without Auctionator: opening a flip line shows a search string to copy; paste it into Auctionator's Shopping tab (or an empty list) and check it parses with max price and quantity.
-- [ ] Buy some of a flip item: the line shows "in bags" and dims when the bags hold the units.
-- [ ] Settings > AH to vendor flips: "Flip alert" off stops the toast, the section and the list; "Smallest profit per item" steps like the loop alert (default 1s).
-- [ ] A full scan of an Everlook-sized house: the check right after the scan does not freeze the client (it reads every recorded item once; note the time in Settings > Debug > performance, "Loops.lua check").
-
-## Bought flips become junk (#314)
-- [ ] With a flip on Make > Basket > "AH → vendor" (item not in your bags before): buy some at the AH. Where does the purchase arrive on Forever, straight into the bags or by mail? Note it. Once the items are in your bags (taken from the mail if it came by mail) the chat says "<item> is marked as junk: bought as an AH → vendor flip" and the item shows the fold and the dim. Merchant: "Sell junk" sells them.
-- [ ] An item you already carry when it becomes a flip: buying more does not mark it. An item you marked Keep / Sell on AH or watch: not marked.
-- [ ] Middle-click the marked item to take the mark off, buy another flip of it later: stays unmarked.
-- [ ] If the purchase comes by mail: the next scan may drop the flip from the list before you open the mail; the item is still marked when you take it from the mail within a day.
-- [ ] Settings > AH to vendor flips > "Mark bought flips as junk" off: nothing is marked.
-- [ ] A flip with all eight stored tiers below the vendor price reads "8 or more" (not "×8+") in the line and the toast; hover the line: tooltip with the count, the max price per unit and the profit.
-
 ## Buying at the AH from CraftWise: panel, search, buy (#315, part 1)
 Needs a full game restart (new files AHBuy.lua and UI/AHPanel.lua in the TOC). Try it first with something cheap.
-- [ ] Open the AH: the CraftWise panel docks at the right of the AH window and lists the flips (Make > Basket) and the basket's AH lines. Opening the AH and the panel send **no** search by themselves (check with a slash `/etrace` or by watching the AH's own list).
-- [ ] Click a flip line: one search goes out; results list "qty × price per unit". The Buy button reads "Buy N for X" with the exact total. Check it against the AH's own list: the cheapest N units up to the line's max price (a flip: vendor price minus 1c).
+- [ ] Open the AH: the CraftWise panel docks at the right of the AH window and lists the basket's AH lines and the snipe list. Opening the AH and the panel send **no** search by themselves (check with a slash `/etrace` or by watching the AH's own list).
+- [ ] Click a basket line: one search goes out; results list "qty × price per unit". The Buy button reads "Buy N for X" with the exact total. Check it against the AH's own list: the cheapest N units up to the line's max price (a flip: vendor price minus 1c).
 - [ ] Throttle: right after opening the AH (other addons query), click a line: the panel says "Wait: the auction house is busy" and sends nothing; click again when it is ready.
 - [ ] Buy an **item** auction (non-stackable, one at a time): one click buys that auction; the button is off until the result; then "Bought. The list is old: search again." The Buy button stays off until you search again. Does Blizzard's own AH frame show anything odd while CraftWise searches by item ID (level 0 key)? Gear with an item level may need the specific level: note what is found.
 - [ ] Buy a **commodity**: the first click starts the purchase and the button becomes "Confirm: buy N for X" once the server's price arrives (COMMODITY_PRICE_UPDATED); the second click confirms. Does Blizzard's AH window show its own buy dialog while this happens? Does the item land in the bags or the mail? (#314 notes where.)
@@ -1138,36 +1119,32 @@ Needs a full game restart (new files AHBuy.lua and UI/AHPanel.lua in the TOC). T
 - [ ] Not enough money: with less gold than the total the button says "Not enough gold" and is off. Auction gone: buy an auction another player just took: the panel or the client says so, nothing is retried.
 - [ ] A total above the limit (Settings > Buying at the AH > Ask above, default 10g) shows the client's confirm dialog first; Cancel buys nothing, Accept buys once. Change the limit and try again.
 - [ ] Hold the click / press fast: only one purchase per click; a second click while the result is pending does nothing.
-- [ ] With Auctionator loaded: the "Auctionator list" button in Make > Basket still works; Settings > Buying at the AH > Auctionator list off stops the automatic "CraftWise vendor flips" list.
+- [ ] With Auctionator loaded: the "Auctionator list" button in Make > Basket still works.
 
 ## Buying at the AH: keys and the snipe list (#315, part 2)
 New files (`Snipe.lua`) and Bindings.xml: needs a full game restart once. Esc > Options > Key Bindings > AddOns > CraftWise: "AH: search next" and "AH: buy best" are listed under the one CraftWise header; bind two keys.
 - [ ] Does the client give the binding body `keystate` ("down" then "up", the bindings are `runOnUp`)? Check: bind a key, hold it down for 3 seconds with the AH open and a line picked: exactly **one** search goes out (a second search needs a release and a new press). If the body is called without `keystate` or only once, note it.
-- [ ] Search key: with a snipe, a flip and a basket line listed, each press searches the next line (snipes first), round to the first. With one line it searches that line again. A press while the server is busy ("wait" in the panel) sends nothing, and when the server is ready again nothing is sent by itself.
+- [ ] Search key: with a snipe and a basket line listed, each press searches the next line (snipes first), round to the first. With one line it searches that line again. A press while the server is busy ("wait" in the panel) sends nothing, and when the server is ready again nothing is sent by itself.
 - [ ] Buy key, **item** auction at or below the max: one press buys it (PlaceBid works from the key press as the hardware event: no "action blocked" error). A held key does not buy a second one. After the result the next press searches the line again.
 - [ ] Buy key, **commodity**: press 1 starts (the panel shows "Confirm: buy N for X" when the price arrives), press 2 confirms. The start key held down does not confirm. Is the key press accepted by `ConfirmCommoditiesPurchase` (it is not restricted)? Is a press between start and the quote harmless?
 - [ ] Price above his max: the quote rises above the max between start and confirm (or move the max below the live price): the purchase is cancelled, nothing is bought, the panel says so. Not enough gold, auction gone: nothing is bought, no retry.
 - [ ] Above the "Ask above" total (10g) a key press shows the client's confirm dialog first; Accept buys once.
 - [ ] Speed: time search next, Buy best (item) and search next, Buy best, Buy best (commodity). Is it fast enough to compete with a macro? Note the time from first press to the item in the bags.
 - [ ] Snipe list in the AH panel: type an item link (shift-click a link in chat, copy it, paste), an item ID or a name the game already knows into the first box, a max price per unit (`3g 40s 5c`, `40s`, `3.5g`; a bare number is gold), optional "up to"; Save. The line shows "snipe" and its max price; the × removes it. A click on any line fills the form with its item and max price. Item menu (middle click in the bags): "Add to snipe list" fills the form.
-- [ ] His max wins: put a flip item or a basket item on the list with a lower max: the line shows his max and the Buy button never buys above it. Change the max while results are shown: the picked line is dropped and has to be searched again.
-- [ ] Toast: after a scan or search with a snipe-list item listed at or below the max, the toast says "N snipes under your max" (with the flips if there are some); a click opens the panel when the AH is open. Nothing is bought or searched by the toast. A listing exactly at the max counts.
+- [ ] His max wins: put a basket item on the list with a lower max: the line shows his max and the Buy button never buys above it. Change the max while results are shown: the picked line is dropped and has to be searched again.
+- [ ] Toast: after a scan or search with a snipe-list item listed at or below the max, the toast says "N snipes under your max"; a click opens the panel when the AH is open. Nothing is bought or searched by the toast. A listing exactly at the max counts.
 - [ ] Item level: a snipe of gear with an item level: does the search by item ID (level 0 key) list the gear? Note what is found.
 
-## AH panel: lines with cost, vendor return and profit, totals on top (#328)
-No new files. Display only: nothing here searches or buys by itself. Needs a flip list (a full scan, Make > Basket), a snipe-list item and a basket item with an AH line.
-- [ ] The panel is 340 wide and docks to the right of the AH window without covering it. Is the text readable at the default UI scale; does the summary line fit on one line?
-- [ ] Top: "Flips: cost X · vendor Y · profit +Z" and under it "from the scan N m ago; the live search may differ". The age matches the last full scan (Settings > Debug or the scan time shown elsewhere).
-- [ ] Groups in order with small headings: "Snipes (n)", "Flips (n)", "Basket (n)". A group without lines has no heading.
-- [ ] Each row is two lines: item and quantity, then "cost · vendor · profit" (flip), "max X each · up to N" (snipe), "cost about X (market price)" or "no market price" (basket). The × of a snipe still removes it; a click still picks and searches once.
-- [ ] Flip with bags holding part of it: the cost is for the units still missing (the cheapest ones), not the whole list. Compare one line by hand with the tiers (`/craftwise market <id>`).
-- [ ] A flip that reads "×≥N" (the list may hold more): cost, vendor and profit all read "≥".
-- [ ] Totals add up to the lines by hand; with a line whose prices aren't stored the profit total shows "?".
+## AH panel: lines with their cost (#328; the flip figures went in #475)
+No new files. Display only: nothing here searches or buys by itself. Needs a snipe-list item and a basket item with an AH line. (The flip lines and totals went with the flips, #475.)
+- [ ] The panel is 340 wide and docks to the right of the AH window without covering it. Is the text readable at the default UI scale?
+- [ ] The sections are "Craft run", "Post", "Basket (n)" and "Snipe list"; the basket lines sit under the "Basket (n)" head. The old "Flips" section is gone.
+- [ ] Each row is two lines: item and quantity, then "max X each · up to N" (snipe), "cost about X (market price)" or "no market price" (basket). The × of a snipe still removes it; a click still picks and searches once.
 - [ ] After a click or search, "Listed now (units × price = row total)" heads the live results, each row "12 × 3s 40c = 40s 80c" with the right total.
 - [ ] Item names: after opening the AH no row shows "item 1234"; an uncached item shows "…" and its name replaces it within a moment, without clicking.
 - [ ] Buy button: with no line picked it looks clearly off (faded, grey text), its text is what AHBuy says, and the line under the buttons reads "Click a line to search it first".
 - [ ] Click a gear item (not a commodity, e.g. Barbaric Shoulders): the status line says "Searching...", then either the listed rows or "Nothing is listed"/"Nothing is listed at or below the max price". If it stays on "Searching..." the client sent no item results for a search by item ID with item level 0: note what the Blizzard frame shows for the same item.
-- [ ] With 12+ lines the "+N more" note still shows and the panel stays on screen (the headings take room: does the panel grow past the bottom of the screen?).
+- [ ] With 12+ lines the "+N more" note still shows and the panel stays on screen (does the panel grow past the bottom of the screen?).
 
 ## Interface › Minimap (#321, part 1)
 New file `MinimapStyle.lua` in the TOC: needs a full game restart once. Settings > Interface has three switches, all off by default.
@@ -1244,27 +1221,16 @@ No new files. Item auctions only (gear, recipes); commodities buy their quantity
 - Sell the units to a vendor: Sell › Flips shows the flip.
 - An error with no completion logs nothing; closing the AH or waiting 60 s drops a pending bid.
 
-## Flips: profit per purchase (#339)
-No new files. Display and selection only; the buy path is untouched. Needs a scan with a one-at-a-time item (gear that does not stack) and a commodity below the vendor price.
-- [ ] A gear item that does not stack, listed a few copper under its vendor price (e.g. Toughened Leather Armor): it is no flip at the default 10c minimum. Settings > AH to vendor flips > "Smallest profit per purchase" down to 0 or 1c brings it back.
-- [ ] Mixed: a gear item with a few auctions well under the vendor price and many a few copper under: only the good auctions count; the line's max price is the vendor price minus the minimum (not minus 1c); the Auctionator list search has that max.
-- [ ] Order: panel, toast, Make > Basket and the Auctionator list all list the flips by profit per purchase (an item's best margin, a commodity's total), not by total profit.
-- [ ] The AH panel's flip lines show "+3c each · N buys" (items) or "1 buy" (commodities) at the right of the name; the summary's second line starts with the number of purchases. Does it fit at 340 wide?
-- [ ] The client's stack size: does C_Item.GetItemInfo return 1 for gear, a larger number for cloth/herbs? A line that says "buys not known" means the item was not cached at the scan; it fills in on the next scan. Are there stackable items that are not commodities (one purchase per auction)? Note them: they are counted as one purchase now.
-
 ## Ledger: one unit per item PlaceBid, repair of #338 data (#343)
 - On login after this build, chat prints "Ledger repair (#343): ..." once (only if the old data had inflated item buys). `/craftwise ledger` then shows those AH purchases as x1, and Sell › Flips shows the real profit (about +1c for the 12s 49c plans sold for 12s 50c).
 - Buy a plan from a grouped row (row quantity above 1) with one press: the ledger logs x1 at the row's buyout. A stackable item bought this way is not logged (`/craftwise debug` says "units of one purchase unknown").
 
 ## Loops: the check after a full scan, and "Check now" (#345)
 - [ ] Put an item up at the auction house (sell frame search, post): no toast, no CPU spike in Settings > Debug > Record under "Loops.lua check".
-- [ ] Run our own full scan (the header button) with a vendor loop, flip or snipe available: the check runs about 4 seconds after the scan is stored and one toast shows what is new; "Loops.lua check" is in the recorder.
+- [ ] Run our own full scan (the header button) with a vendor loop or snipe available: the check runs about 4 seconds after the scan is stored and one toast shows what is new; "Loops.lua check" is in the recorder.
 - [ ] Settings > Vendor loops > "Check now": prints "Check done: N new." or "nothing new" at once; a toast only for what is new since the last notice. The window layout of that row is provisional (docked and normal).
 - [ ] After the companion's merged market is synced in at login with new prices: one check runs, not one per item.
-- [ ] Everything off (Loop alert, Flip alert, Snipe alert): a full scan runs no check.
-## Flips: commodities first, one by one after (#344)
-- [ ] A scan with a commodity flip (small total) and a one-at-a-time item flip (bigger margin per purchase): panel, toast detail, Make > Basket and the Auctionator list all show the commodity first. The AH panel has two headings, "Flips · bulk" and "Flips · one by one". Do the headings read well at 340 wide?
-
+- [ ] Everything off (Loop alert, Snipe alert): a full scan runs no check.
 ## AH buy: grouped item rows are one purchase (#343)
 - [ ] Find an item search row with quantity above 1 (several identical auctions, e.g. a plan or pattern listed by many sellers). The panel's "Listed now" shows "1 × price · N listed, one per purchase" and the Buy button says "Buy 1 for <the buyout>", never the quantity.
 - [ ] With the line's max under that buyout nothing is bought, whatever N is. At or above it one press buys one item and the amount taken is exactly the buyout (check the gold). Compare with Blizzard's own AH list: quantity column = N, buyout column = the same price.
@@ -1415,20 +1381,17 @@ No TOC change, `/reload` is enough. Needs a basket made with **Use plan** at the
 
 ## Craft run 2: craft list, live ticks, Done (#389)
 No TOC change, `/reload` is enough. Needs a basket with crafts from "Use plan" (#388) and the reagents bought. Nothing is crafted by CraftWise: you press Create.
-- [ ] **Next to the profession window:** open a profession with crafts in the basket. A "Craft list" panel sits at the right of the profession window: line one "N crafts left, expected profit ..." and one two-line row per craft. The panel is not there with an empty basket; the x hides it until the basket changes.
 - [ ] **Order:** crafts of intermediates come first (a recipe that makes a reagent of another craft), then the plan's crafts by profit per craft-second; an entry added by hand (no plan figures) comes after those. Compare with the Craft run section's order.
-- [ ] **Each row:** "N of M crafts  Recipe", then "AH" or "Vendor", the profit per craft, "ready" / "N ready" / "missing reagents" and what the next craft lacks. Hold only part of the reagents: the row says what is short. Bank items do not count as craftable (they count for the plan, not for this list).
-- [ ] **Click a row:** the recipe opens in the profession window (`C_TradeSkillUI.OpenRecipe`) and nothing is crafted. **Check:** does it also open when that recipe belongs to another profession than the open one? Say so on #389 if not.
+- [ ] **Each row (Make > Basket):** "N of M crafts  Recipe", then "AH" or "Vendor", the profit per craft, "ready" / "N ready" / "missing reagents" and what the next craft lacks. Hold only part of the reagents: the row says what is short. Bank items do not count as craftable (they count for the plan, not for this list).
 - [ ] **Live ticks:** craft one. The row goes "3 of 5" -> "2 of 5" at once (the craft event, not the bags), and a stack of crafts queued with a count ticks one at a time. At zero the row shows the tick and moves down as "N made". An intermediate row shrinks as the made items arrive in the bags.
-- [ ] **Done:** when everything is made the panel and Make > Basket say "Done: N crafts made, expected profit ...". A craft by hand of a recipe that is in the basket also ticks it (that is meant). Add a recipe or "Use plan" with replace: the tally starts again. Clear basket empties it.
-- [ ] **Make > Basket:** the same lines at the top of the list (intermediates first, then crafts, then made), the open row has "Open recipe" next to the count controls. Docked layout draws the same rows in two lines. The "To buy" lines count only the crafts left.
+- [ ] **Done:** when everything is made Make > Basket says "Done: N crafts made, expected profit ...". A craft by hand of a recipe that is in the basket also ticks it (that is meant). Add a recipe or "Use plan" with replace: the tally starts again. Clear basket empties it.
+- [ ] **Make > Basket:** the lines at the top of the list (intermediates first, then crafts, then made), the open row has "Open recipe" next to the count controls. Docked layout draws the same rows in two lines. The "To buy" lines count only the crafts left.
 
 - **Typical price: 3-day median (#394, no TOC change, `/reload` is enough):** `/craftwise market <item link>` for an item with scans on two different days (yesterday and today): `typical: ... (2 days)`, not "too little history". With only today's scans it says `too little history (1 of 2 days)`. The Items page tooltip on the Typical figure says "Typical, 3 days". The "Last 7 days" range and "disappeared in 7 days" keep their week.
 
 ## Craft run UI: movable craft list, rows as tall as their text (#397)
 
-- [ ] **Craft list panel:** open the profession window with a basket that has crafts. Drag the panel by its title (left button): it follows the mouse, stays on the screen when you pull it past an edge, and only the panel moves (the profession window and the buttons under it keep working, nothing outside the visible sheet takes a click). `/reload` and open the profession window again: the panel is where you left it, also on your other characters. Right-click the title: it jumps back beside the profession window and stays there after a `/reload`. Move it again, then Settings > Look > Reset window positions: it goes back too. Hover the title: tip "Drag to move. Right-click for the default place."
-- [ ] **AH panel, Craft run:** open the Craft run section with a plan whose lines have long text (source line "no sales data: at most 5 ..."). Each plan line (craft, figures, source) is as tall as its wrapped text, the next plan line starts below it, nothing is drawn over anything. Same for "Post (N)": item line, "bags · listed · sold today · lowest", and the long wrapped "batch: ..." line; the number box stays on the item line; "Flips" lines and everything under them (results, Search/Buy, form) move down with them. Build a plan with fewer lines: the panel gets shorter again.
+- [ ] **AH panel, Craft run:** open the Craft run section with a plan whose lines have long text (source line "no sales data: at most 5 ..."). Each plan line (craft, figures, source) is as tall as its wrapped text, the next plan line starts below it, nothing is drawn over anything. Same for "Post (N)": item line, "bags · listed · sold today · lowest", and the long wrapped "batch: ..." line; the number box stays on the item line; "Basket" lines and everything under them (results, Search/Buy, form) move down with them. Build a plan with fewer lines: the panel gets shorter again.
 
 ## Craft run: plan what one listing sells, post all at once (#399)
 
@@ -1440,11 +1403,9 @@ No TOC change, `/reload` is enough. Needs a basket with crafts from "Use plan" (
 
 - [ ] The X at the top right of the CraftWise · Buy panel closes it. Close and reopen the AH: it stays closed. A "CraftWise" button sits above the panel's spot (right of the AH frame, top) and shows it again; `/craftwise buy` toggles it too. Reload: the choice is kept.
 - [ ] Post: one line per item, `Wild Leather Shoulders  post 1 · 76s 99c`; an item with nothing in the bags reads `... craft first` in a dimmer colour. Hover a line: the tooltip has bags, listed, sold today, lowest, your sales and the duration, nothing cut off.
-- [ ] Flips: one line `Rough Bronze Cuirass ×132` with the profit at the right; at most 8 per group, then `+N more`. Hover: cost, vendor, profit, price steps and buys. The flips head's tooltip says how old the scan is.
 - [ ] Craft run: after Build plan the summary reads `36 recipes · 199 crafts`; each plan line is one line, its profit and time in the tooltip.
-- [ ] Sections (Craft run, Post, Flips, Snipe list) fold with their head button; a section you fold or open stays that way after /reload. Before you touch them, only the one with something to do is open. The snipe form and the key hint are inside the Snipe list section.
+- [ ] Sections (Craft run, Post, Basket, Snipe list) fold with their head button; a section you fold or open stays that way after /reload. Before you touch them, only the one with something to do is open. The snipe form and the key hint are inside the Snipe list section.
 - [ ] No text overlaps another with long item names or with 8 rows in a group; the panel height follows.
-- [ ] Craft list window (profession window): one line per craft, `Dark Leather Shoulders  0/2  needs 7 Light Leather`; hover for the kind, the profit each and the state. The rows are 20 high and none is cut.
 - [ ] Not done: Esc does not close the panel first (it is a child of the AH frame; Esc closes the AH and the panel with it).
 
 ## Craft run: a suggestion list to pick from (#403)
@@ -1453,7 +1414,7 @@ No TOC change, `/reload` is enough. Needs a basket with crafts from "Use plan" (
 - [ ] Build plan opens the main window on Make › Basket with the suggestions on top, best first (profit per minute). Every row reads `[ ] Name  ×N  AH  3g/min  +12g`; nothing is ticked. The header above shows `Ticked: 0 recipes · 0 crafts` and the budget and minutes you set.
 - [ ] Open a suggestion (click the row): Tick / Untick, − / count box / +, and the reason for the count (demand cap, "sells to a vendor"). Ticking turns the row's `[ ]` into `[x]`; the header total follows (crafts, cost of what is still to buy of the budget, profit, minutes of the limit). Over the budget or the minutes the header turns red; you can still go over.
 - [ ] List bar while there are suggestions: `Tick best within budget` (ticks what the old plan would take, with its counts), `Clear ticks`, `Use ticked` (replaces the basket), `Add ticked` (adds to it), `Close list`. Do all five chips fit in the bar at your window width? The Auctionator list and Clear basket chips come back after Close list.
-- [ ] After Use ticked the Craft list, the Auctionator "CraftWise basket" list and the Buy panel follow the basket. Refresh prices (from the AH panel) rebuilds the list and keeps your ticks and counts.
+- [ ] After Use ticked the Auctionator "CraftWise basket" list and the Buy panel follow the basket. Refresh prices (from the AH panel) rebuilds the list and keeps your ticks and counts.
 - [ ] Clicking the row opens it, so ticking takes two clicks. Is that too slow for ~30 rows? (A tick box in the row itself needs a change in the list framework.)
 
 ## Tick a suggestion with one click (#406)
@@ -1463,7 +1424,7 @@ No TOC change, `/reload` is enough. Needs a basket with crafts from "Use plan" (
 - [ ] Docked layouts (narrow window): the row shows `[x] Name`; a click opens it, where Tick/Untick is.
 
 ## AH buy: one click buys a commodity at or below the max (#408)
-Needs a snipe list entry (max price and "up to N") or a flip line for a commodity such as Thick Leather. Try it first with something cheap.
+Needs a snipe list entry (max price and "up to N") or a basket AH line for a commodity such as Thick Leather. Try it first with something cheap.
 - [ ] With the line searched, the Buy button reads "Buy up to N at <= 6s" (ASCII, no box glyph), N = the units listed at or below the max, at most "up to". A line with no max price keeps "Buy N for ..." and its second click.
 - [ ] ONE click starts the purchase and the quote confirms itself: the chat/ledger shows one bought entry and the gold taken equals the quoted total. Nothing else is needed.
 - [ ] Does `C_AuctionHouse.ConfirmCommoditiesPurchase` work from the COMMODITY_PRICE_UPDATED handler, with no fresh hardware event? It is not in the restricted list. If the client blocks it (ADDON_ACTION_BLOCKED naming CraftWise, or a Lua error), the panel must fall back by itself: the button turns into "Confirm: buy N for ..." with the line "The client wants a click to confirm", and the second click buys. Note here which of the two happened.
@@ -1586,3 +1547,12 @@ No TOC change; `/reload` is enough.
 - [ ] A craft made below the cap: after /reload the SavedVariables entry `CraftWiseDB.skillups[recipe][skill]` has `n`, `ups`, `d` as before, plus `wo[rank] = { n, ups }` (rank read at craft time) and, at skill 75/150/225/300 only, `c = { n, ups }` (crafts made with the cap known). Check `/dump C_Traits.GetNodeInfo(C_Traits.GetConfigIDByTreeID(1187), 110290).currentRank` matches the rank in the tooltip.
 - [ ] Make › Plan: with a cheap 30% recipe known and an expensive orange recipe that needs a bought pattern, the plan uses the cheap one; a recipe under 10% shows up only where nothing else gives a point; among recipes that earn, a near-grey one does not take the step from an orange one that earns more per craft (#472).
 - [ ] Make › Level up for Tailoring with Mooncloth known: Mooncloth (a spell cooldown) stays in the list but ranks below every recipe without a cooldown, and is never the hero "Best skill-up right now" while another recipe has a figure. Mooncloth Leggings and Mooncloth Bag (only a cooldown reagent) rank normally (#472).
+
+
+## Craft list panel and AH → vendor flips removed (#475)
+No TOC change, `/reload` is enough. Sell › Flips (what past flips earned) stays.
+- [ ] Open a profession window with crafts in the basket: nothing sits at the right of it. Make › Basket still lists the crafts, with Open recipe.
+- [ ] Settings has no "AH to vendor flips" group; Buying at the AH has no "Auctionator list" row; Look › Reset window positions still works.
+- [ ] Run a full scan: no "AH → vendor flip" in the toast, no flip lines in Make › Basket or the AH panel. The AH panel has a "Basket (n)" section (it was "Flips") and the Snipe list; a snipe under its max still gives its toast.
+- [ ] With Auctionator and the old list "CraftWise vendor flips" from before: it is gone after the first login (or empty if this Auctionator cannot delete lists). "CraftWise basket" and your own lists are untouched. Without Auctionator nothing errors; the list goes at the next login with it.
+- [ ] Items bought as flips earlier keep their junk mark; middle-click still takes it off. Sell › Flips still shows the earnings.

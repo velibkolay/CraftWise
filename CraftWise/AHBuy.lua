@@ -1,4 +1,4 @@
--- Buying at the auction house from CraftWise (#315, part 1): search a line (a flip or an AH line of the basket),
+-- Buying at the auction house from CraftWise (#315, part 1): search a line (a snipe or an AH line of the basket),
 -- read what is listed, buy with a click. Auctionator is not needed; it stays a second way (Basket.lua).
 --
 -- Safety (Veli's rules, #315). Gold is at stake, so the buying is kept small and in one place:
@@ -74,7 +74,7 @@ AHBuy.MAX_ROWS = 50 -- results read per search (the client sends 50 at a time)
 
 local S = {
 	open = false, -- the auction house window is open
-	target = nil, -- { kind = "flip" | "basket", itemID, need, maxUnit, sell }
+	target = nil, -- { kind = "basket" | "snipe", itemID, need, maxUnit }
 	phase = "idle", -- idle | searching | ready | quoting | confirm | buying | stale
 	busy = false, -- a purchase call is out and its result has not arrived
 	isCommodity = nil, -- from the item key info or from the kind of result that arrived
@@ -268,9 +268,6 @@ function AHBuy.Live()
 		return nil, t.maxUnit and "Nothing is listed at or below the max price" or "Nothing is listed"
 	end
 	plan.itemID = t.itemID
-	if t.kind == "flip" and t.sell then
-		plan.profit = t.sell * plan.units - plan.total
-	end
 	return plan
 end
 
@@ -357,7 +354,7 @@ function AHBuy.Search()
 	return true
 end
 
--- The next line to search (a key press, #315 part 2): one line further down the lines (snipes, flips, basket),
+-- The next line to search (a key press, #315 part 2): one line further down the lines (snipes, then the basket),
 -- round to the first; the picked line again after a purchase or an error (its results are old), when it was
 -- picked and not searched yet, or when it is the only one. One search, nothing more. Returns true or false, why.
 function AHBuy.Next()
@@ -374,7 +371,7 @@ function AHBuy.Next()
 	end
 	local list = AHBuy.Lines()
 	if #list == 0 then
-		return false, Say("Nothing to search: add a snipe, or a flip or basket line")
+		return false, Say("Nothing to search: add a snipe, or a basket line")
 	end
 	local t = S.target
 	local index
@@ -831,22 +828,14 @@ ns.On("AUCTION_HOUSE_SHOW_ERROR", function(_, err)
 end)
 
 ----------------------------------------------------------------------------------------------------
--- The lines: flips first, then the AH lines of the basket
+-- The lines: the AH lines of the basket, the snipe list in front
 ----------------------------------------------------------------------------------------------------
 
--- { { kind, itemID, need, maxUnit, sell } }. A flip is bought up to the units still missing (bags count) at
--- its max price (vendor price - 1c); a basket line up to its quantity, no max price.
+-- { { kind, itemID, need, maxUnit } }. A basket line is bought up to its quantity, no max price.
 function AHBuy.Lines(plan)
 	local out = {}
 	if not ns.Basket then
 		return out
-	end
-	for _, f in ipairs(ns.Basket.Flips()) do
-		local missing = f.units - ns.Basket.FlipHeld(f)
-		if missing > 0 then
-			out[#out + 1] = { kind = "flip", itemID = f.itemID, need = missing, maxUnit = f.maxUnit, sell = f.sell,
-				each = f.each, buys = f.single and missing or f.buys, single = f.single } -- #339: shown on the line only
-		end
 	end
 	for _, l in ipairs((plan or ns.Basket.Plan()).split.auction) do
 		out[#out + 1] = { kind = "basket", itemID = l.itemID, need = l.quantity }

@@ -1238,7 +1238,7 @@ it("the TOC declares the market SavedVariables and loads Market after Prices", f
 	assert(toc:find("Prices.lua", 1, true) < toc:find("Market.lua", 1, true), "load order")
 end)
 
-it("#345: a single-item search sends PRICES_CHANGED, never FULL_PRICES (the vendor/flip/snipe check waits for a full scan)", function()
+it("#345: a single-item search sends PRICES_CHANGED, never FULL_PRICES (the vendor/snipe check waits for a full scan)", function()
 	local M, stub, ns = Market()
 	InScope({ 5 })
 	OpenAH(stub)

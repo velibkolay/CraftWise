@@ -192,11 +192,10 @@ local DB_DEFAULTS = {
 	-- Make chips (#154): includeUnlearned, hideUnpriced, vendorCheck (#185), learnFitsSkill; Sell › Bags chips (#155): showKept,
 	-- bagsMatsOnly; Settings › Bags and loot: showDismissed. The main window keeps its own state (section,
 	-- pages, layout) in settings.ui.
-	settings = { includeUnlearned = true, hideUnpriced = false, vendorCheck = false, disenchantCheck = false, disenchantMinSamples = 10, disenchantMarginPct = 15, disenchantKind = "armour", loopAlert = true, loopAlertMin = 0, flipAlert = true, flipAlertMin = 100, flipJunk = true, flipList = true, ahBuyConfirm = 100000, snipeAlert = true, trainAll = true, saleToast = true, saleSound = true, undercutWatch = false, undercutInterval = 45, undercutSound = true, expiredToast = false, expiredWarn = true, learnFitsSkill = false, showKept = true,
+	settings = { includeUnlearned = true, hideUnpriced = false, vendorCheck = false, disenchantCheck = false, disenchantMinSamples = 10, disenchantMarginPct = 15, disenchantKind = "armour", loopAlert = true, loopAlertMin = 0, ahBuyConfirm = 100000, snipeAlert = true, trainAll = true, saleToast = true, saleSound = true, undercutWatch = false, undercutInterval = 45, undercutSound = true, expiredToast = false, expiredWarn = true, learnFitsSkill = false, showKept = true,
 		showDismissed = false, interface = { squareMinimap = false, hideButtons = false, hideCompartment = false, tipTarget = false, tipGuildRank = false, dressStrip = false, dressAnim = false, volumeSlider = false, wowheadLink = false }, ahMinPercent = 20, ahMinCopper = 10, bagsMatsOnly = false,
 		craftRunHours = 8, -- listing duration the Craft run plans for (#399); the sell frame's choices, 8 h confirmed in game
 		ahPanel = { closed = false, sections = {} }, -- the Buy panel beside the AH (#402): closed by its X, and which sections the player opened or closed by hand
-		craftListPos = {}, -- the craft list panel moved by its title (#397): { point, relPoint, x, y }; empty = beside the profession window
 		alpha = { main = 0.96, farm = 0.86 }, -- background alpha per window (#162), Settings > Look
 		menuClick = "middle", -- item menu in the bags: "middle" | "altright" | "off"
 		slotMarks = true, -- marks on bag slots (BagIcons.lua, #160); Settings › Bags and loot (#157)
@@ -211,7 +210,9 @@ local DB_DEFAULTS = {
 }
 -- Settings only the old windows used (profit window, Records, #157): dropped from the saved file on load.
 ns.RETIRED_SETTINGS = { "sortKey", "sortDesc", "view", "learnSortKey", "learnSortDesc", "bagSortKey", "bagSortDesc",
-	"upgradeSortKey", "upgradeSortDesc", "upgradeSection", "fishSortKey", "fishSortDesc", "recordsTab" }
+	"upgradeSortKey", "upgradeSortDesc", "upgradeSection", "fishSortKey", "fishSortDesc", "recordsTab",
+	-- #475: the craft list panel and the AH → vendor flips are gone.
+	"craftListPos", "flipAlert", "flipAlertMin", "flipEachMin", "flipJunk", "flipList" }
 
 local CHAR_DEFAULTS = {
 	version = 1,
@@ -260,6 +261,18 @@ ns.On("ADDON_LOADED", function(_, loaded)
 		for _, key in ipairs({ "flightTimes", "flightBar", "flightBig", "flightScale" }) do
 			ns.db.settings.interface[key] = nil
 		end
+	end
+	-- #475: the AH → vendor flips are gone: their section, dismissals, notice state and arrival marks are dropped.
+	-- (flipMarked / flipNoMark stay: the junk marks of items already bought; flipListMade stays until Basket.lua has
+	-- removed the Auctionator list.)
+	ns.db.flips, ns.db.flipNotice, ns.db.flipDismissed, ns.db.flipRecent = nil, nil, nil, nil
+	-- The AH panel's "Flips" section became "Basket" (the basket's AH lines): the player's open/closed choice moves with it.
+	local sections = ns.db.settings.ahPanel and ns.db.settings.ahPanel.sections
+	if type(sections) == "table" and sections.flips ~= nil then
+		if sections.basket == nil then
+			sections.basket = sections.flips
+		end
+		sections.flips = nil
 	end
 	ns.db.debug = { unknownEvents = ns.unknownEvents }
 	ns.Notify("DB_READY")
